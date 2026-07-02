@@ -1,4 +1,4 @@
-# Rolefit Backend
+# RoleFit Backend
 
 NestJS backend for **롤핏**, an AI-based job discovery and recommendation platform.
 

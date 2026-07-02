@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This repository is the NestJS backend for Rolefit.
+This repository is the NestJS backend for RoleFit.
 
 ## Mandatory Rules
 

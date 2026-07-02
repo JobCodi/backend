@@ -1,6 +1,6 @@
-# Rolefit Backend Rules
+# RoleFit Backend Rules
 
-This document defines the default backend structure and TypeScript conventions for the Rolefit NestJS project.
+This document defines the default backend structure and TypeScript conventions for the RoleFit NestJS project.
 
 ## 1. Project Structure
 
