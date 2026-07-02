@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This repository is the NestJS backend for JIKMUPICK.
+This repository is the NestJS backend for RollFit.
 
 ## Mandatory Rules
 

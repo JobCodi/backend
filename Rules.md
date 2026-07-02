@@ -1,6 +1,6 @@
-# JIKMUPICK Backend Rules
+# RollFit Backend Rules
 
-This document defines the default backend structure and TypeScript conventions for the JIKMUPICK NestJS project.
+This document defines the default backend structure and TypeScript conventions for the RollFit NestJS project.
 
 ## 1. Project Structure
 
