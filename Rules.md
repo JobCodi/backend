@@ -26,7 +26,8 @@ src/
 │   └── configuration.ts
 ├── database/
 │   ├── migrations/
-│   ├── prisma/ or entities/
+│   ├── mikro-orm.config.ts
+│   ├── entities/                  # shared entities only
 │   └── database.module.ts
 ├── modules/
 │   ├── auth/
@@ -53,13 +54,24 @@ modules/<feature>/
 ├── dto/
 │   ├── create-*.dto.ts
 │   └── update-*.dto.ts
-├── entities/ or models/
+├── entities/                      # MikroORM entities owned by this feature
+├── repositories/                  # custom repositories only when needed
 ├── types/
 ├── tests/
 │   ├── <feature>.service.spec.ts
 │   └── <feature>.controller.spec.ts
 └── README.md              # optional for complex domains
 ```
+
+### MikroORM rules
+
+- MikroORM is the default ORM for this backend.
+- Define entities with explicit property types and relations.
+- Prefer feature-owned entities; use `src/database/entities` only for shared cross-domain entities.
+- Use migrations for schema changes. Do not use production schema sync.
+- Keep entity classes out of public API responses; map entities to response DTOs.
+- Avoid lazy-loading surprises in controllers. Load required relations intentionally in services/repositories.
+- Transactions must be explicit for multi-write use cases.
 
 ### Boundary rules
 

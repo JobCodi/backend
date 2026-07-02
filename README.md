@@ -13,8 +13,9 @@ The backend owns API contracts, authentication, user profile data, resume analys
 - Language: TypeScript strict mode
 - API style: REST first; GraphQL can be added only if a real client need appears
 - Validation: DTO + class-validator or Zod boundary validation
+- ORM / Database access: MikroORM
 - Testing: Jest unit/e2e tests
-- Database: TBD after schema design
+- Database: PostgreSQL recommended unless the schema decision changes
 
 ## MVP Domains
 
@@ -46,6 +47,13 @@ npm run test
 npm run build
 ```
 
+## MikroORM Rules
+
+- Use MikroORM for entity mapping, repositories, migrations, and unit-of-work behavior.
+- Keep entities under the owning domain module or `src/database/entities` when shared across modules.
+- Generate migrations for schema changes; do not rely on automatic schema sync in production.
+- Keep persistence models separate from public response DTOs.
+
 ## API Design Rules
 
 - DTOs must validate all external input.
@@ -61,7 +69,8 @@ Create `.env` locally. Do not commit secrets.
 ```bash
 NODE_ENV=development
 PORT=4000
-DATABASE_URL=
+DATABASE_URL=postgresql://user:password@localhost:5432/jikmupick
+MIKRO_ORM_DEBUG=true
 AI_PROVIDER=
 AI_API_KEY=
 ```
