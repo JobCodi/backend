@@ -1,6 +1,6 @@
-# RoleFit Backend
+# JobCodi Backend
 
-NestJS backend for **롤핏**, an AI-based job discovery and recommendation platform.
+NestJS backend for **JobCodi**, an AI-based job discovery and recommendation platform.
 
 ## Role
 
@@ -69,7 +69,7 @@ Create `.env` locally. Do not commit secrets.
 ```bash
 NODE_ENV=development
 PORT=4000
-DATABASE_URL=postgresql://user:password@localhost:5432/rolefit
+DATABASE_URL=postgresql://user:password@localhost:5432/jobcodi
 MIKRO_ORM_DEBUG=true
 AI_PROVIDER=
 AI_API_KEY=

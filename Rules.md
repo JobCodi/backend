@@ -1,6 +1,6 @@
-# RoleFit Backend Rules
+# JobCodi Backend Rules
 
-This document defines the default backend structure and TypeScript conventions for the RoleFit NestJS project.
+This document defines the default backend structure and TypeScript conventions for the JobCodi NestJS project.
 
 ## 1. Project Structure
 
