@@ -61,6 +61,16 @@ npm run start:dev
 # API root: http://localhost:4000/api
 ```
 
+For frontend integration QA, allow the local frontend origin and point the frontend at this API:
+
+```bash
+# backend
+PORT=4010 FRONTEND_ORIGIN=http://localhost:3001 npm run start:dev
+
+# frontend
+NEXT_PUBLIC_API_BASE_URL=http://localhost:4010 npm run dev
+```
+
 ## MikroORM Rules
 
 - Use MikroORM for entity mapping, repositories, migrations, and unit-of-work behavior.
@@ -83,6 +93,7 @@ Create `.env` locally. Do not commit secrets.
 ```bash
 NODE_ENV=development
 PORT=4000
+FRONTEND_ORIGIN=http://localhost:3000,http://localhost:3001,http://localhost:3002
 DATABASE_URL=postgresql://user:***@localhost:5432/jobcodi
 MIKRO_ORM_DEBUG=true
 AI_PROVIDER=
