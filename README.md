@@ -6,6 +6,21 @@ NestJS backend for **JobCodi**, an AI-based job discovery and recommendation pla
 
 The backend owns API contracts, authentication, user profile data, resume analysis orchestration, recommendation scoring, report generation, and integration boundaries with AI providers or external job data sources.
 
+## Current MVP API
+
+### Onboarding drafts
+
+The first implemented API slice is an in-memory onboarding draft API. It is intentionally persistence-light so the frontend can start integrating against a stable contract before PostgreSQL/MikroORM schema work begins.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/onboarding-drafts` | Create an onboarding diagnostic draft. |
+| `GET` | `/api/onboarding-drafts/:draftId` | Read a draft by ID. |
+| `PATCH` | `/api/onboarding-drafts/:draftId` | Update a draft. |
+| `POST` | `/api/onboarding-drafts/:draftId/complete` | Mark a draft complete and return a report reference. |
+
+The payload follows the frontend contract documented in `JobCodi/frontend` at `docs/onboarding-api.md`.
+
 ## Planned Stack
 
 - Runtime: Node.js LTS
@@ -29,22 +44,21 @@ Report
 Job Posting Matching (post-MVP)
 ```
 
-## Suggested Initial Setup
-
-```bash
-npm i -g @nestjs/cli
-nest new backend --package-manager npm
-npm run start:dev
-npm run test
-```
-
-If the project is already generated, use normal NestJS commands:
+## Local Setup
 
 ```bash
 npm install
 npm run lint
 npm run test
 npm run build
+npm run test:e2e
+```
+
+Run locally:
+
+```bash
+npm run start:dev
+# API root: http://localhost:4000/api
 ```
 
 ## MikroORM Rules
@@ -69,7 +83,7 @@ Create `.env` locally. Do not commit secrets.
 ```bash
 NODE_ENV=development
 PORT=4000
-DATABASE_URL=postgresql://user:password@localhost:5432/jobcodi
+DATABASE_URL=postgresql://user:***@localhost:5432/jobcodi
 MIKRO_ORM_DEBUG=true
 AI_PROVIDER=
 AI_API_KEY=
