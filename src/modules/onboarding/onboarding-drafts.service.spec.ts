@@ -61,11 +61,19 @@ describe('OnboardingDraftsService', () => {
   it('completes a draft and returns a report reference', () => {
     const created = service.create(samplePayload());
     const completed = service.complete(created.draftId);
-    const found = service.find(created.draftId);
 
     expect(completed.reportId).toContain('report_');
     expect(completed.topRecommendation.jobName).toBe('서비스기획');
-    expect(found.status).toBe('completed');
+    expect(completed.reportUrl).toContain('/reports/report_');
+    const report = service.findReport(completed.reportId);
+    expect(report.reportId).toBe(completed.reportId);
+    expect(report.topRecommendation.jobName).toBe('서비스기획');
+    expect(report.resume.skills).toContain('GA4');
+  });
+
+  it('does not expose reports for incomplete drafts', () => {
+    const created = service.create(samplePayload());
+    expect(() => service.findReport(`report_${created.draftId.replace(/^draft_/, '')}`)).toThrow('Report');
   });
 
   it('returns soft warnings for weak evidence', () => {

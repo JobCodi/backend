@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import type { CompleteOnboardingDraftResponseDto, OnboardingDraftResponseDto, WarningDto } from './dto/onboarding-draft-response.dto';
+import type { CompleteOnboardingDraftResponseDto, OnboardingDraftResponseDto, ReportResponseDto, WarningDto } from './dto/onboarding-draft-response.dto';
 import { UpsertOnboardingDraftDto } from './dto/upsert-onboarding-draft.dto';
 import type { OnboardingDraftRecord, OnboardingStep } from './types/onboarding-draft.types';
 
@@ -65,13 +65,44 @@ export class OnboardingDraftsService {
       completedAt,
     };
     this.drafts.set(draftId, completed);
+    const reportId = this.reportIdForDraft(draftId);
     return {
       draftId,
-      reportId: `report_${draftId.replace(/^draft_/, '')}`,
+      reportId,
       completedAt,
       topRecommendation,
-      reportUrl: `/reports/report_${draftId.replace(/^draft_/, '')}`,
+      reportUrl: `/reports/${reportId}`,
     };
+  }
+
+  findReport(reportId: string): ReportResponseDto {
+    const draftId = this.draftIdForReport(reportId);
+    const record = this.find(draftId);
+    const topRecommendation = record.recommendations[0];
+    if (record.status !== 'completed' || !record.completedAt || !topRecommendation) {
+      throw new NotFoundException(`Report ${reportId} was not found.`);
+    }
+    return {
+      reportId,
+      draftId,
+      userId: record.userId,
+      completedAt: record.completedAt,
+      topRecommendation,
+      recommendations: record.recommendations,
+      resume: record.resume,
+      ...(record.reportState ? { reportState: record.reportState } : {}),
+    };
+  }
+
+  private reportIdForDraft(draftId: string): string {
+    return `report_${draftId.replace(/^draft_/, '')}`;
+  }
+
+  private draftIdForReport(reportId: string): string {
+    if (!reportId.startsWith('report_')) {
+      throw new NotFoundException(`Report ${reportId} was not found.`);
+    }
+    return `draft_${reportId.replace(/^report_/, '')}`;
   }
 
   private toResponse(record: OnboardingDraftRecord): OnboardingDraftResponseDto {

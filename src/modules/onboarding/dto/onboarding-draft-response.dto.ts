@@ -1,4 +1,4 @@
-import type { DraftStatus, JobMatch, OnboardingStep } from '../types/onboarding-draft.types';
+import type { DraftStatus, JobMatch, OnboardingStep, ParsedResume, ReportState } from '../types/onboarding-draft.types';
 
 export interface WarningDto {
   code: string;
@@ -22,4 +22,15 @@ export interface CompleteOnboardingDraftResponseDto {
   completedAt: string;
   topRecommendation: JobMatch;
   reportUrl: string;
+}
+
+export interface ReportResponseDto {
+  reportId: string;
+  draftId: string;
+  userId: string;
+  completedAt: string;
+  topRecommendation: JobMatch;
+  recommendations: JobMatch[];
+  resume: ParsedResume;
+  reportState?: ReportState;
 }
