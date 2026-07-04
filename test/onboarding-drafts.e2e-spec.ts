@@ -82,6 +82,18 @@ describe('Onboarding drafts API (e2e)', () => {
     const completed = completeResponse.body as CompleteOnboardingDraftResponseDto;
     expect(completed.topRecommendation.jobName).toBe('서비스기획');
     expect(completed.reportUrl).toContain('/reports/report_');
+
+    const reportResponse = await request(app.getHttpServer())
+      .get(`/api/reports/${completed.reportId}`)
+      .expect(200);
+    expect(reportResponse.body.topRecommendation.jobName).toBe('서비스기획');
+    expect(reportResponse.body.resume.skills).toContain('GA4');
+  });
+
+  it('returns 404 for missing reports', async () => {
+    await request(app.getHttpServer())
+      .get('/api/reports/report_missing')
+      .expect(404);
   });
 
   it('rejects invalid profile payloads', async () => {
