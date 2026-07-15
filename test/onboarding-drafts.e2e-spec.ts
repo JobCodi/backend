@@ -88,6 +88,14 @@ describe('Onboarding drafts API (e2e)', () => {
       .expect(200);
     expect(reportResponse.body.topRecommendation.jobName).toBe('서비스기획');
     expect(reportResponse.body.resume.skills).toContain('GA4');
+
+    const listResponse = await request(app.getHttpServer())
+      .get('/api/reports')
+      .expect(200);
+    expect(listResponse.body.reports.length).toBeGreaterThanOrEqual(1);
+    expect(listResponse.body.reports[0].reportId).toBe(completed.reportId);
+    expect(listResponse.body.reports[0].topRecommendation.jobName).toBe('서비스기획');
+    expect(listResponse.body.reports[0].resume).toBeUndefined();
   });
 
   it('returns 404 for missing reports', async () => {

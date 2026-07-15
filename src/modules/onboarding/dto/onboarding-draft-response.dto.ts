@@ -24,6 +24,18 @@ export interface CompleteOnboardingDraftResponseDto {
   reportUrl: string;
 }
 
+export interface ReportSummaryDto {
+  reportId: string;
+  draftId: string;
+  userId: string;
+  completedAt: string;
+  topRecommendation: JobMatch;
+}
+
+export interface ReportListResponseDto {
+  reports: ReportSummaryDto[];
+}
+
 export interface ReportResponseDto {
   reportId: string;
   draftId: string;

@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import type { CompleteOnboardingDraftResponseDto, OnboardingDraftResponseDto, ReportResponseDto, WarningDto } from './dto/onboarding-draft-response.dto';
+import type { CompleteOnboardingDraftResponseDto, OnboardingDraftResponseDto, ReportListResponseDto, ReportResponseDto, ReportSummaryDto, WarningDto } from './dto/onboarding-draft-response.dto';
 import { UpsertOnboardingDraftDto } from './dto/upsert-onboarding-draft.dto';
 import type { OnboardingDraftRecord, OnboardingStep } from './types/onboarding-draft.types';
 
@@ -127,6 +127,29 @@ export class OnboardingDraftsService {
       resume: record.resume,
       ...(record.reportState ? { reportState: record.reportState } : {}),
     };
+  }
+
+  listReports(): ReportListResponseDto {
+    const reports = [...this.drafts.values()]
+      .flatMap((record): ReportSummaryDto[] => {
+        const topRecommendation = record.recommendations[0];
+        if (record.status !== 'completed' || !record.completedAt || !topRecommendation) {
+          return [];
+        }
+        return [{
+          reportId: this.reportIdForDraft(record.draftId),
+          draftId: record.draftId,
+          userId: record.userId,
+          completedAt: record.completedAt,
+          topRecommendation,
+        }];
+      })
+      .sort((left, right) => {
+        const completedDiff = right.completedAt.localeCompare(left.completedAt);
+        if (completedDiff !== 0) return completedDiff;
+        return right.draftId.localeCompare(left.draftId);
+      });
+    return { reports };
   }
 
   private reportIdForDraft(draftId: string): string {
