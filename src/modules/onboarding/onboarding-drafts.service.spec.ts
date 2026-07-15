@@ -100,6 +100,31 @@ describe('OnboardingDraftsService', () => {
     }
   });
 
+  it('lists only completed reports in latest completion order', () => {
+    const incomplete = service.create(samplePayload({ currentStep: 'compare' }));
+    const first = service.create(samplePayload({ recommendations: [
+      { jobName: '서비스기획', score: 92, badge: '가장 추천', fitDetail: 90, interestDetail: 88, growthDetail: 85, difficulty: '낮음', expectedPostCount: '1,245개' },
+    ] }));
+    const second = service.create(samplePayload({ recommendations: [
+      { jobName: 'CRM 마케팅', score: 88, badge: '전환 가능', fitDetail: 86, interestDetail: 87, growthDetail: 84, difficulty: '보통', expectedPostCount: '856개' },
+    ] }));
+
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-07-15T00:00:00.000Z'));
+    const firstReport = service.complete(first.draftId);
+    jest.setSystemTime(new Date('2026-07-15T00:00:01.000Z'));
+    const secondReport = service.complete(second.draftId);
+    jest.useRealTimers();
+    const response = service.listReports();
+    const reports = response.reports;
+
+    expect(reports).toHaveLength(2);
+    expect(reports[0]?.reportId).toBe(secondReport.reportId);
+    expect(reports[1]?.reportId).toBe(firstReport.reportId);
+    expect(reports.some((report) => report.draftId === incomplete.draftId)).toBe(false);
+    expect(reports[0]?.topRecommendation.jobName).toBe('CRM 마케팅');
+  });
+
   it('does not expose reports for incomplete drafts', () => {
     const created = service.create(samplePayload());
     expect(() => service.findReport(`report_${created.draftId.replace(/^draft_/, '')}`)).toThrow('Report');

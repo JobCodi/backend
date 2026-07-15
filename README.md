@@ -18,6 +18,7 @@ The first implemented API slice is a JSON-file-backed onboarding draft API. It k
 | `GET` | `/api/onboarding-drafts/:draftId` | Read a draft snapshot. |
 | `PATCH` | `/api/onboarding-drafts/:draftId` | Update draft progress and payload. |
 | `POST` | `/api/onboarding-drafts/:draftId/complete` | Mark a draft complete and return a report reference. |
+| `GET` | `/api/reports` | List completed report summaries in latest-completed order. |
 | `GET` | `/api/reports/:reportId` | Read a completed report summary by report ID. |
 
 The payload follows the frontend contract documented in `JobCodi/frontend` at `docs/onboarding-api.md`.
