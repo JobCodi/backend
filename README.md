@@ -10,7 +10,7 @@ The backend owns API contracts, authentication, user profile data, resume analys
 
 ### Onboarding drafts
 
-The first implemented API slice is an in-memory onboarding draft API. It is intentionally persistence-light so the frontend can start integrating against a stable contract before PostgreSQL/MikroORM schema work begins.
+The first implemented API slice is a JSON-file-backed onboarding draft API. It keeps the API contract stable for frontend integration while remaining lightweight before PostgreSQL/MikroORM schema work begins. In development, drafts are stored at `data/onboarding-drafts.json` by default; override this with `JOBCODI_DRAFT_STORE_PATH`.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -95,6 +95,7 @@ Create `.env` locally. Do not commit secrets.
 NODE_ENV=development
 PORT=4000
 FRONTEND_ORIGIN=http://localhost:3000,http://localhost:3001,http://localhost:3002
+JOBCODI_DRAFT_STORE_PATH=data/onboarding-drafts.json
 DATABASE_URL=postgresql://user:***@localhost:5432/jobcodi
 MIKRO_ORM_DEBUG=true
 AI_PROVIDER=
