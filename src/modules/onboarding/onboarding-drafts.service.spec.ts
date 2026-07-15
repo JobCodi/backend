@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
 import { OnboardingDraftsService } from './onboarding-drafts.service';
 import type { UpsertOnboardingDraftDto } from './dto/upsert-onboarding-draft.dto';
@@ -69,6 +72,32 @@ describe('OnboardingDraftsService', () => {
     expect(report.reportId).toBe(completed.reportId);
     expect(report.topRecommendation.jobName).toBe('서비스기획');
     expect(report.resume.skills).toContain('GA4');
+  });
+
+  it('persists completed reports across service instances when a store file is configured', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'jobcodi-drafts-'));
+    const previousStorePath = process.env.JOBCODI_DRAFT_STORE_PATH;
+    process.env.JOBCODI_DRAFT_STORE_PATH = join(tempDir, 'drafts.json');
+
+    try {
+      const firstService = new OnboardingDraftsService();
+      const created = firstService.create(samplePayload());
+      const completed = firstService.complete(created.draftId);
+
+      const reloadedService = new OnboardingDraftsService();
+      const report = reloadedService.findReport(completed.reportId);
+
+      expect(report.reportId).toBe(completed.reportId);
+      expect(report.topRecommendation.jobName).toBe('서비스기획');
+      expect(report.resume.skills).toContain('GA4');
+    } finally {
+      if (previousStorePath === undefined) {
+        delete process.env.JOBCODI_DRAFT_STORE_PATH;
+      } else {
+        process.env.JOBCODI_DRAFT_STORE_PATH = previousStorePath;
+      }
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 
   it('does not expose reports for incomplete drafts', () => {
