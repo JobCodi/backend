@@ -20,8 +20,14 @@
     "clean": "rimraf packages/*/dist apps/*/dist"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/node": "^22.15.3",
+    "eslint": "^10.8.0",
     "rimraf": "^6.0.1",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.65.0"
+  },
+  "overrides": {
+    "vite": "7.3.6"
   }
 }
