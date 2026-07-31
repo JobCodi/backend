@@ -7,10 +7,13 @@
     "node": ">=20"
   },
   "workspaces": [
-    "packages/contracts"
+    "packages/contracts",
+    "packages/job-mcp",
+    "packages/agent",
+    "apps/api"
   ],
   "scripts": {
-    "build": "npm run build --workspace @jobcodi/contracts",
+    "build": "npm run build --workspace @jobcodi/contracts && npm run build --workspace @jobcodi/job-mcp && npm run build --workspace @jobcodi/agent && npm run build --workspace @jobcodi/api",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
