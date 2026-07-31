@@ -8,6 +8,19 @@
 - 여기와 `Rules.md`가 충돌하면 `Rules.md`를 따른다. 사용자가 명시적으로 달리 말한 경우는 예외.
 - TypeScript strict를 유지한다. `any`, `@ts-ignore`, non-null 단언(`!`)을 쓰지 않는다.
 
+## Notion Kanban Workflow
+
+- 작업 시작 전 JobCodi Notion `개발 작업 DB` 카드를 생성하거나 갱신한다.
+- 카드에는 제목, 범위, 상태, 우선순위, Sprint, Repository, Issue/PR 링크, 담당, 완료 기준을 기록한다.
+- 카드 상태는 `Backlog`/`Ready` → `In Progress` → PR 오픈 시 `Review` → 병합·검증 후 `Done` 순서로 갱신한다.
+- 주요 전환, blocker, PR 링크, 검증 결과를 카드에 간단히 남긴다.
+- Notion 토큰·자격 증명은 Issue, PR, 커밋, 로그, 문서에 절대 기록하지 않는다.
+
+## Commit Messages
+
+- 커밋 메시지는 한국어로 작성한다.
+- 필요하면 conventional type prefix를 유지하되 제목은 한국어로 작성한다. 예: `docs: 온보딩 API 문서 추가`.
+
 ## 이 레포에서 가장 자주 틀리는 것
 
 ### 1. 데코레이터 모드를 섞는 것
