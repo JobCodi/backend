@@ -293,6 +293,12 @@ base URL: `/api/v1`
 | `sort` | `score` | `score` \| `recent` \| `deadline` |
 | `minScore` | 0 | 이 점수 미만 제외 |
 
+### `GET /sessions/:id/feed/:itemId`
+
+피드 항목 하나를 반환한다. 응답은 `GET /sessions/:id/feed`의 `items[]` 원소와 같은 형태다 (`score`, `reasons`, `posting`).
+
+공고 상세 화면은 매칭 근거를 보여줘야 하므로 `GET /jobs/:id`가 아니라 이 엔드포인트를 쓴다. `GET /jobs/:id`는 공고 메타데이터만 주고 점수·근거가 없다. 세션에 속하지 않은 `itemId`는 `404 JOB_NOT_FOUND`.
+
 ### `POST /sessions/:id/feed/refresh`
 
 같은 조건으로 수집을 다시 실행한다. `202`. 남용 방지를 위해 세션당 5분에 1회로 제한한다 (429).

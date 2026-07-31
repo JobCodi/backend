@@ -269,6 +269,37 @@ export class FeedService {
     };
   }
 
+  /**
+   * `GET /sessions/:id/feed/:itemId` — a single scored feed item.
+   * Distinct from `GET /jobs/:id`, which returns posting metadata with no
+   * score or reasons; the detail screen needs the match reasons, so it must
+   * read the session-scoped feed item rather than the bare posting.
+   */
+  async getFeedItem(sessionId: string, itemId: string): Promise<JobFeedItemDto | null> {
+    const feed = await this.feedRepo.findOne({ session: sessionId }, { orderBy: { createdAt: "desc" } });
+    if (feed === null) {
+      return null;
+    }
+
+    const item = await this.itemRepo.findOne({ id: itemId, feed: feed.id }, { populate: ["posting"] });
+    if (item === null) {
+      return null;
+    }
+
+    const relatedPostings = await this.jobsService.findByDedupeKeys([item.posting.dedupeKey]);
+    const alsoFoundOn = relatedPostings
+      .filter((posting) => posting.sourceId !== item.posting.sourceId)
+      .map((posting) => posting.sourceId);
+
+    return {
+      id: item.id,
+      rank: item.rank,
+      score: item.score,
+      reasons: item.reasons as MatchReason[],
+      posting: this.jobsService.toDto(item.posting, alsoFoundOn),
+    };
+  }
+
   /** `POST /sessions/:id/feed/refresh` — rate-limited to once per 5 minutes per session. */
   async refresh(session: DiscoverySession): Promise<{ readonly ok: true } | { readonly ok: false; readonly retryAfterMs: number }> {
     const latestFeed = await this.feedRepo.findOne({ session: session.id }, { orderBy: { createdAt: "desc" }, populate: ["criteria"] });

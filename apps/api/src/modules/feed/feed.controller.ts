@@ -6,7 +6,7 @@ import { CONTRACTS } from "../../shared/esm-modules.tokens";
 import type { ContractsModule } from "../../shared/esm-modules.types";
 import { parseOrThrow } from "../../common/utils/validate.util";
 import { DiscoverySession } from "../sessions/entities/discovery-session.entity";
-import { SessionNotFoundException, RateLimitedException } from "../../common/exceptions/domain.exception";
+import { SessionNotFoundException, RateLimitedException, JobNotFoundException } from "../../common/exceptions/domain.exception";
 import { assertSessionNotExpired } from "../sessions/session-lifecycle.util";
 import { FeedService } from "./feed.service";
 
@@ -50,6 +50,16 @@ export class FeedController {
       return { status: "collecting", progress: { completedSources: 0, totalSources: 0 } };
     }
     return response;
+  }
+
+  @Get(":id/feed/:itemId")
+  async getFeedItem(@Param("id") id: string, @Param("itemId") itemId: string): Promise<unknown> {
+    await this.getSessionOrThrow(id);
+    const item = await this.feedService.getFeedItem(id, itemId);
+    if (item === null) {
+      throw new JobNotFoundException();
+    }
+    return item;
   }
 
   @Post(":id/feed/refresh")
