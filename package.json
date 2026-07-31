@@ -1,0 +1,27 @@
+{
+  "name": "jobcodi-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "JobCodi backend monorepo — job posting aggregator with conversational criteria intake",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "packages/contracts",
+    "packages/job-mcp",
+    "packages/agent",
+    "apps/api"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace @jobcodi/contracts && npm run build --workspace @jobcodi/job-mcp && npm run build --workspace @jobcodi/agent && npm run build --workspace @jobcodi/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "clean": "rimraf packages/*/dist apps/*/dist"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "rimraf": "^6.0.1",
+    "typescript": "^5.9.3"
+  }
+}
