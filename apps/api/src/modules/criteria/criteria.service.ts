@@ -1,0 +1,120 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { InjectRepository } from "@mikro-orm/nestjs";
+import type { EntityRepository } from "@mikro-orm/core";
+import type { CriteriaOrigin, SearchCriteria } from "@jobcodi/contracts";
+import { CONTRACTS, JOB_MCP } from "../../shared/esm-modules.tokens";
+import type { ContractsModule, JobMcpModule } from "../../shared/esm-modules.types";
+import { DiscoverySession } from "../sessions/entities/discovery-session.entity";
+import { JobsService } from "../jobs/jobs.service";
+import { FeedService } from "../feed/feed.service";
+import { parseOrThrow } from "../../common/utils/validate.util";
+import { SessionStateInvalidException } from "../../common/exceptions/domain.exception";
+import { assertSessionStatus } from "../sessions/session-lifecycle.util";
+import { SearchCriteriaVersion } from "./entities/search-criteria-version.entity";
+
+export interface CriteriaResponseDto {
+  readonly version: number;
+  readonly payload: SearchCriteria;
+  readonly sources: Readonly<Record<string, CriteriaOrigin>>;
+  readonly rationale: string | null;
+  readonly unfilledSlots: readonly string[];
+}
+
+@Injectable()
+export class CriteriaService {
+  constructor(
+    @InjectRepository(SearchCriteriaVersion) private readonly repo: EntityRepository<SearchCriteriaVersion>,
+    @Inject(CONTRACTS) private readonly contracts: ContractsModule,
+    @Inject(JOB_MCP) private readonly jobMcp: JobMcpModule,
+    private readonly jobsService: JobsService,
+    private readonly feedService: FeedService,
+  ) {}
+
+  /** Called by `DiscoveryService` once the interview commits (turn 5, or an early `commit_criteria`). */
+  async createInitialVersion(
+    session: DiscoverySession,
+    criteria: SearchCriteria,
+    sources: Readonly<Record<string, CriteriaOrigin>>,
+    rationale: string,
+    unfilledSlots: readonly string[] = [],
+  ): Promise<SearchCriteriaVersion> {
+    const entity = new SearchCriteriaVersion();
+    entity.session = session;
+    entity.version = 1;
+    entity.payload = criteria;
+    entity.sources = sources;
+    entity.rationale = rationale;
+    entity.unfilledSlots = [...unfilledSlots];
+    this.repo.getEntityManager().persist(entity);
+    await this.repo.getEntityManager().flush();
+    return entity;
+  }
+
+  async getLatestEntityOrThrow(sessionId: string): Promise<SearchCriteriaVersion> {
+    const entity = await this.repo.findOne({ session: sessionId }, { orderBy: { version: "desc" } });
+    if (entity === null) {
+      throw new SessionStateInvalidException("아직 조건이 생성되지 않았습니다.");
+    }
+    return entity;
+  }
+
+  toDto(entity: SearchCriteriaVersion): CriteriaResponseDto {
+    const payload = entity.payload as SearchCriteria;
+    return {
+      version: entity.version,
+      payload,
+      sources: (entity.sources as Record<string, CriteriaOrigin>) ?? {},
+      rationale: entity.rationale,
+      unfilledSlots: entity.unfilledSlots,
+    };
+  }
+
+  async getLatest(sessionId: string): Promise<{ dto: CriteriaResponseDto; estimatedCount: number }> {
+    const entity = await this.getLatestEntityOrThrow(sessionId);
+    const criteria = this.contracts.searchCriteriaSchema.parse(entity.payload);
+    const estimatedCount = await this.jobsService.count(this.contracts.queryFromCriteria(criteria));
+    return { dto: this.toDto(entity), estimatedCount };
+  }
+
+  /** `PATCH /sessions/:id/criteria` — array fields are replaced, not merged (criteria.ts's `mergeCriteriaPatch`). */
+  async patch(session: DiscoverySession, patchRaw: unknown): Promise<{ dto: CriteriaResponseDto; estimatedCount: number }> {
+    const latest = await this.getLatestEntityOrThrow(session.id);
+    const patch = parseOrThrow(this.contracts.criteriaPatchSchema, patchRaw);
+    const base = this.contracts.searchCriteriaSchema.parse(latest.payload);
+    const merged = this.contracts.mergeCriteriaPatch(base, patch);
+
+    const nextVersion = new SearchCriteriaVersion();
+    nextVersion.session = session;
+    nextVersion.version = latest.version + 1;
+    nextVersion.payload = merged;
+    const sources = { ...(latest.sources as Record<string, CriteriaOrigin>) };
+    for (const field of Object.keys(patch)) {
+      sources[field] = { origin: "manual" };
+    }
+    nextVersion.sources = sources;
+    nextVersion.rationale = latest.rationale;
+
+    this.repo.getEntityManager().persist(nextVersion);
+    await this.repo.getEntityManager().flush();
+
+    const estimatedCount = await this.jobsService.count(this.contracts.queryFromCriteria(merged));
+    return { dto: this.toDto(nextVersion), estimatedCount };
+  }
+
+  /** `POST /sessions/:id/criteria/confirm` — marks the latest version confirmed and starts collection. */
+  async confirm(session: DiscoverySession): Promise<{ readonly feedId: string; readonly criteriaVersion: number }> {
+    assertSessionStatus(session, "criteria_ready", "조건이 확정 가능한 상태가 아닙니다.");
+
+    const latest = await this.getLatestEntityOrThrow(session.id);
+    latest.confirmedAt = new Date();
+    session.status = "collecting";
+
+    const em = this.repo.getEntityManager();
+    em.persist(latest);
+    em.persist(session);
+    await em.flush();
+
+    const feed = await this.feedService.beginCollection(session, latest);
+    return { feedId: feed.id, criteriaVersion: latest.version };
+  }
+}

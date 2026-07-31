@@ -1,0 +1,31 @@
+import { Module } from "@nestjs/common";
+import { ScheduleModule } from "@nestjs/schedule";
+import { AppConfigModule } from "./config/configuration";
+import { DatabaseModule } from "./database/database.module";
+import { EsmModulesModule } from "./shared/esm-modules.module";
+import { SessionsModule } from "./modules/sessions/sessions.module";
+import { DiscoveryModule } from "./modules/discovery/discovery.module";
+import { CriteriaModule } from "./modules/criteria/criteria.module";
+import { JobsModule } from "./modules/jobs/jobs.module";
+import { FeedModule } from "./modules/feed/feed.module";
+import { IngestionModule } from "./modules/ingestion/ingestion.module";
+import { TaxonomyModule } from "./modules/taxonomy/taxonomy.module";
+import { HealthModule } from "./modules/health/health.module";
+
+@Module({
+  imports: [
+    AppConfigModule,
+    EsmModulesModule,
+    DatabaseModule,
+    ScheduleModule.forRoot(),
+    JobsModule,
+    IngestionModule,
+    FeedModule,
+    CriteriaModule,
+    DiscoveryModule,
+    SessionsModule,
+    TaxonomyModule,
+    HealthModule,
+  ],
+})
+export class AppModule {}
