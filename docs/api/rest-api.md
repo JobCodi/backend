@@ -1,0 +1,401 @@
+# REST API 명세 (v1)
+
+base URL: `/api/v1`
+인증: MVP에서는 없음. 세션 ID(UUID)가 사실상의 자격 증명이므로 추측 불가능해야 한다.
+
+모든 요청/응답은 `application/json; charset=utf-8`.
+
+## 1. 공통 규약
+
+### 오류 응답
+
+```json
+{
+  "error": {
+    "code": "SESSION_NOT_FOUND",
+    "message": "세션을 찾을 수 없습니다.",
+    "details": []
+  }
+}
+```
+
+| HTTP | code 예시 | 의미 |
+| --- | --- | --- |
+| 400 | `VALIDATION_FAILED` | DTO 검증 실패. `details`에 필드별 사유 |
+| 404 | `SESSION_NOT_FOUND` `JOB_NOT_FOUND` | |
+| 409 | `SESSION_STATE_INVALID` | 현재 상태에서 허용되지 않는 전이 |
+| 422 | `TURN_BUDGET_EXCEEDED` | 5턴 초과 |
+| 429 | `RATE_LIMITED` | |
+| 503 | `AI_PROVIDER_UNAVAILABLE` `COLLECTION_FAILED` | |
+
+**오류 메시지에 프롬프트, 프로바이더 키, 사용자 답변 원문을 담지 않는다.**
+
+### 페이지네이션
+
+커서 기반. `?cursor=<opaque>&limit=20` (limit 최대 50).
+
+```json
+{ "items": [], "nextCursor": "eyJyIjoyMH0", "hasMore": true }
+```
+
+---
+
+## 2. 세션
+
+### `POST /sessions`
+
+목표 입력을 받아 세션을 만들고 첫 질문을 반환한다.
+
+**Request**
+
+```json
+{
+  "goalInput": {
+    "companySizes": ["MID", "LARGE"],
+    "jobFamily": "DEV",
+    "roles": ["BACKEND"],
+    "experienceLevel": "ENTRY",
+    "regions": ["SEOUL", "GYEONGGI"],
+    "employmentTypes": ["FULL_TIME"],
+    "targetStartAt": "WITHIN_3M"
+  }
+}
+```
+
+**201**
+
+```json
+{
+  "sessionId": "8f3a...",
+  "status": "interviewing",
+  "turn": {
+    "index": 1,
+    "slot": "role_detail",
+    "question": "개발 직군 안에서도 결이 꽤 다른데요, 어떤 쪽에 가장 끌리세요?",
+    "choices": [
+      { "value": "BACKEND", "label": "서버·API" },
+      { "value": "DATA_ENGINEER", "label": "데이터 파이프라인" },
+      { "value": "DEVOPS", "label": "인프라·DevOps" },
+      { "value": "__unsure__", "label": "아직 모르겠어요" }
+    ],
+    "allowsFreeText": true
+  },
+  "remainingTurns": 4
+}
+```
+
+**503** — LLM 호출 실패 시에도 세션은 만들어지고 폴백 질문이 반환된다. `"fallback": true`가 붙는다.
+
+### `GET /sessions/:id`
+
+```json
+{
+  "sessionId": "8f3a...",
+  "status": "interviewing",
+  "goalInput": { },
+  "turnIndex": 2,
+  "remainingTurns": 3,
+  "filledSlots": ["role_detail", "skills"],
+  "turns": [
+    { "index": 1, "slot": "role_detail", "question": "...", "answer": "서버·API" }
+  ],
+  "expiresAt": "2026-08-01T02:00:00Z"
+}
+```
+
+---
+
+## 3. 대화
+
+### `POST /sessions/:id/turns`
+
+사용자 답변을 제출하고 다음 질문 또는 확정된 조건을 받는다.
+
+**Request**
+
+```json
+{ "answer": "Java랑 Spring 공부하고 있어요", "choiceValue": null }
+```
+
+`choiceValue`가 있으면 선택지를 고른 것, `answer`만 있으면 자유 입력이다. 둘 다 없으면 400.
+
+**200 — 대화 계속**
+
+```json
+{
+  "status": "interviewing",
+  "turn": {
+    "index": 3,
+    "slot": "company_character",
+    "question": "중견기업 위주로 보고 계신데, 회사 분위기 쪽에서 더 중요한 게 있을까요?",
+    "choices": [ ],
+    "allowsFreeText": true
+  },
+  "remainingTurns": 2
+}
+```
+
+**200 — 조건 확정 (조기 종료 또는 5턴 소진)**
+
+```json
+{
+  "status": "criteria_ready",
+  "criteria": {
+    "version": 1,
+    "payload": {
+      "companySizes": ["MID", "LARGE"],
+      "jobFamily": "DEV",
+      "roles": ["BACKEND"],
+      "experienceLevel": "ENTRY",
+      "regions": ["SEOUL", "GYEONGGI"],
+      "employmentTypes": ["FULL_TIME"],
+      "techStack": ["Java", "Spring", "MySQL"],
+      "keywords": ["금융", "B2B"],
+      "excludeKeywords": ["교대근무", "파견"],
+      "salaryMin": null,
+      "weights": { "techMatch": 40, "roleMatch": 30, "regionMatch": 20, "freshness": 10 }
+    },
+    "sources": {
+      "techStack": { "origin": "turn", "turnIndex": 2 },
+      "regions": { "origin": "form" },
+      "weights": { "origin": "default" }
+    },
+    "rationale": "서버·API 중심 신입 포지션으로 좁히고, Java/Spring 스택 일치를 최우선으로 두었습니다.",
+    "unfilledSlots": ["priorities"]
+  },
+  "estimatedCount": 143
+}
+```
+
+**409** — `status`가 `interviewing`이 아닐 때
+**422** — 이미 5턴을 소진했을 때
+
+---
+
+## 4. 조건
+
+### `GET /sessions/:id/criteria`
+
+최신 버전 조건을 반환한다. 형태는 위 `criteria` 객체와 동일.
+
+### `PATCH /sessions/:id/criteria`
+
+사용자가 조건을 직접 수정한다. 부분 업데이트이고, 호출하면 **새 버전이 생긴다.**
+
+**Request**
+
+```json
+{ "regions": ["SEOUL"], "excludeKeywords": ["교대근무", "파견", "야간"] }
+```
+
+**200** — 새 버전 조건 + 갱신된 `estimatedCount`
+
+전달된 필드만 교체한다. 배열 필드는 병합이 아니라 **교체**다.
+
+### `POST /sessions/:id/criteria/confirm`
+
+조건을 확정하고 수집을 시작한다.
+
+**202**
+
+```json
+{ "status": "collecting", "feedId": "b21c...", "criteriaVersion": 1 }
+```
+
+수집은 비동기다. 클라이언트는 `GET /sessions/:id/feed`를 폴링한다 (권장 간격 2초, 최대 60초).
+
+---
+
+## 5. 피드
+
+### `GET /sessions/:id/feed`
+
+**200 — 수집 중**
+
+```json
+{
+  "status": "collecting",
+  "progress": { "completedSources": 2, "totalSources": 4 }
+}
+```
+
+**200 — 완료**
+
+```json
+{
+  "status": "ready",
+  "feedId": "b21c...",
+  "criteriaVersion": 1,
+  "generatedAt": "2026-07-31T05:12:00Z",
+  "totalCount": 143,
+  "sourceSummary": [
+    { "sourceId": "work24",  "kind": "official-api", "fetched": 88, "status": "succeeded" },
+    { "sourceId": "saramin", "kind": "official-api", "fetched": 61, "status": "succeeded" },
+    { "sourceId": "greenhouse", "kind": "ats-api",   "fetched": 12, "status": "succeeded" },
+    { "sourceId": "html-crawl", "kind": "html-crawl", "fetched": 0,
+      "status": "skipped", "skipReason": "HTML crawling is disabled by configuration." }
+  ],
+  "items": [
+    {
+      "id": "f9c2...",
+      "rank": 1,
+      "score": 92,
+      "reasons": [
+        { "kind": "match",   "field": "techStack", "text": "기술 스택 3개 일치 (Java, Spring, MySQL)" },
+        { "kind": "match",   "field": "regions",   "text": "희망 지역 일치 (서울 강남)" },
+        { "kind": "match",   "field": "experienceLevel", "text": "신입 채용 명시" },
+        { "kind": "caution", "field": "excludeKeywords", "text": "제외 조건 '교대근무' 관련 언급이 없어 확인이 필요합니다" }
+      ],
+      "posting": {
+        "id": "d7e1...",
+        "title": "백엔드 개발자 (신입)",
+        "companyName": "토스페이먼츠",
+        "companySize": "MID",
+        "companySizeInferred": false,
+        "regionCode": "SEOUL",
+        "regionDetail": "강남구",
+        "employmentType": "FULL_TIME",
+        "experienceLevels": ["ENTRY"],
+        "salaryText": "회사 내규에 따름",
+        "salaryMin": null,
+        "techStack": ["Java", "Spring", "MySQL"],
+        "url": "https://...",
+        "postedAt": "2026-07-29T00:00:00Z",
+        "closesAt": "2026-08-06T14:59:59Z",
+        "isRolling": false,
+        "sourceId": "saramin",
+        "alsoFoundOn": ["work24"]
+      }
+    }
+  ],
+  "nextCursor": "eyJyIjoyMH0",
+  "hasMore": true
+}
+```
+
+**200 — 실패**
+
+```json
+{
+  "status": "failed",
+  "error": { "code": "COLLECTION_FAILED", "message": "채용 공고를 가져오지 못했습니다." },
+  "sourceSummary": [ ],
+  "retryable": true
+}
+```
+
+**쿼리 파라미터**
+
+| 파라미터 | 기본 | 설명 |
+| --- | --- | --- |
+| `cursor` | — | 페이지네이션 커서 |
+| `limit` | 20 | 최대 50 |
+| `sort` | `score` | `score` \| `recent` \| `deadline` |
+| `minScore` | 0 | 이 점수 미만 제외 |
+
+### `POST /sessions/:id/feed/refresh`
+
+같은 조건으로 수집을 다시 실행한다. `202`. 남용 방지를 위해 세션당 5분에 1회로 제한한다 (429).
+
+---
+
+## 6. 공고
+
+### `GET /jobs/:id`
+
+```json
+{
+  "id": "d7e1...",
+  "title": "백엔드 개발자 (신입)",
+  "companyName": "토스페이먼츠",
+  "url": "https://...",
+  "duplicates": [
+    { "sourceId": "work24", "url": "https://..." }
+  ],
+  "status": "open"
+}
+```
+
+> **공고 본문은 반환하지 않는다.** 메타데이터와 원문 링크만 제공한다. 근거는 [ingestion.md](../architecture/ingestion.md#5-저장-및-재노출-정책).
+
+---
+
+## 7. Taxonomy
+
+### `GET /taxonomy`
+
+프론트가 폼 선택지를 그릴 때 쓴다. 응답은 정적이므로 `Cache-Control: public, max-age=3600`.
+
+```json
+{
+  "jobFamilies": [
+    { "code": "DEV", "label": "개발", "roles": [
+      { "code": "BACKEND", "label": "백엔드" },
+      { "code": "FRONTEND", "label": "프론트엔드" }
+    ]}
+  ],
+  "companySizes":    [{ "code": "LARGE", "label": "대기업" }],
+  "regions":         [{ "code": "SEOUL", "label": "서울" }],
+  "employmentTypes": [{ "code": "FULL_TIME", "label": "정규직" }],
+  "experienceLevels":[{ "code": "ENTRY", "label": "신입" }]
+}
+```
+
+---
+
+## 8. 운영
+
+### `GET /health`
+
+```json
+{ "status": "ok", "db": "ok", "ai": { "provider": "anthropic", "reachable": true } }
+```
+
+### `GET /ingestion/sources`
+
+각 소스의 활성 상태와 컴플라이언스 정보. 운영자가 어떤 소스가 왜 꺼져 있는지 확인한다.
+
+```json
+{
+  "sources": [
+    {
+      "id": "work24", "kind": "official-api", "displayName": "고용24 채용정보",
+      "enabled": true, "disabledReason": null,
+      "compliance": { "termsUrl": "https://...", "respectsRobotsTxt": false,
+                      "requiresOptIn": false, "minIntervalMs": 200 }
+    },
+    {
+      "id": "html-crawl", "kind": "html-crawl", "displayName": "HTML 크롤러",
+      "enabled": false,
+      "disabledReason": "INGEST_HTML_CRAWL_ENABLED is not true.",
+      "compliance": { "termsUrl": null, "respectsRobotsTxt": true,
+                      "requiresOptIn": true, "minIntervalMs": 2000 }
+    }
+  ]
+}
+```
+
+### `POST /ingestion/runs`
+
+관리자 수동 수집. MVP에서는 `X-Admin-Token` 헤더로 보호한다.
+
+---
+
+## 9. MCP 엔드포인트 (opt-in)
+
+`MCP_HTTP_ENABLED=true`일 때만 마운트된다.
+
+```text
+POST /mcp     Streamable HTTP (JSON-RPC)
+GET  /mcp     SSE 스트림
+```
+
+노출되는 툴: `search_jobs`, `count_jobs`, `get_job`, `list_taxonomy`.
+
+이 엔드포인트는 인증을 내장하지 않는다. 공개 배포 시 리버스 프록시나 API 게이트웨이에서 인증을 걸어야 한다. 상세는 [overview.md](../architecture/overview.md#31-typemcp-서버가-두-곳에서-쓰이는-이유).
+
+## 관련 문서
+
+- [아키텍처 개요](../architecture/overview.md)
+- [데이터 모델](../architecture/data-model.md)
+- [대화 설계](../product/conversation-design.md)
