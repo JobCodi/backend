@@ -1,0 +1,5 @@
+{
+  "$comment": "Operator-curated ATS board slugs consumed by the greenhouse/lever adapters (ingestion.md §3.1). Empty by default — the code never hardcodes a company board. Add slugs here only after confirming you're allowed to list that company's public job board.",
+  "greenhouse": [],
+  "lever": []
+}
