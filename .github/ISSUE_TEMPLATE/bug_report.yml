@@ -1,0 +1,47 @@
+name: 버그 리포트
+description: JobCodi 백엔드에서 재현 가능한 문제를 보고합니다.
+title: "fix: "
+labels:
+  - bug
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: 문제 요약
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 재현 절차
+      description: API 요청, 전제 조건, 관찰 결과를 순서대로 적으세요. 민감한 값은 마스킹하세요.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대 동작
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 실제 동작
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 환경·근거
+      description: 브랜치·커밋, 실행 명령, 오류 코드·마스킹한 로그를 적으세요.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 사전 확인
+      options:
+        - label: 기존 이슈를 검색했습니다.
+          required: true
+        - label: 비밀 값·프롬프트·사용자 답변 원문을 포함하지 않았습니다.
+          required: true
