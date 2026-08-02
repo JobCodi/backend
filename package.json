@@ -14,9 +14,10 @@
   ],
   "scripts": {
     "build": "npm run build --workspace @jobcodi/contracts && npm run build --workspace @jobcodi/job-mcp && npm run build --workspace @jobcodi/agent && npm run build --workspace @jobcodi/api",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run build --workspace @jobcodi/contracts && npm run build --workspace @jobcodi/job-mcp && npm run build --workspace @jobcodi/agent && npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "test:e2e": "npm run test:e2e --workspace @jobcodi/api",
     "clean": "rimraf packages/*/dist apps/*/dist"
   },
   "devDependencies": {

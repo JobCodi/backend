@@ -13,6 +13,7 @@ function boolFromEnvString(defaultValue: boolean) {
 export const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(4000),
+  FRONTEND_ORIGIN: z.string().optional().default(""),
 
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required."),
   MIKRO_ORM_DEBUG: boolFromEnvString(false),
