@@ -132,6 +132,9 @@ export class DiscoveryService {
     };
 
     const outcome = await this.buildAgent().runTurn(input);
+    if (pendingIndex >= MAX_TURNS && outcome.kind !== "criteria_ready") {
+      throw new SessionStateInvalidException("마지막 답변 뒤에는 검색 조건이 확정되어야 합니다.");
+    }
 
     pendingTurn.answer = text;
 

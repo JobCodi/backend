@@ -96,6 +96,41 @@ describe("DiscoveryService.submitAnswer — session state machine", () => {
     expect(runTurn).toHaveBeenCalledTimes(1);
   });
 
+  it("rejects a sixth question when the fifth turn does not produce criteria", async () => {
+    const pendingTurn = Object.assign(new DiscoveryTurn(), {
+      index: 5,
+      slot: "priorities",
+      question: "?",
+      choices: [],
+      answer: null,
+      criteriaPatch: {},
+    });
+    const turnRepo = makeTurnRepo(pendingTurn, []);
+    const runTurn = jest.fn().mockResolvedValue({
+      kind: "turn",
+      turn: { index: 6, slot: "role_detail", question: "?", choices: [], allowsFreeText: true },
+      criteriaDraft: {},
+      criteriaSources: {},
+      filledSlots: [],
+      fallback: false,
+    });
+    const service = new DiscoveryService(
+      turnRepo as never,
+      {} as never,
+      { createDiscoveryAgent: () => ({ runTurn }) } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    const session = makeSession("interviewing", 4);
+
+    await expect(service.submitAnswer(session, { choiceValue: "TECH_FIT" })).rejects.toBeInstanceOf(SessionStateInvalidException);
+    expect(session.turnIndex).toBe(4);
+    expect(pendingTurn.answer).toBeNull();
+    expect(turnRepo.getEntityManager().flush).not.toHaveBeenCalled();
+  });
+
   it("commits to criteria_ready and creates the initial criteria version when the agent signals commit", async () => {
     const pendingTurn = Object.assign(new DiscoveryTurn(), {
       index: 5,
