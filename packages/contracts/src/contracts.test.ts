@@ -87,4 +87,21 @@ describe("job aggregator contracts", () => {
 
     expect(result.success).toBe(false);
   });
+
+  it.each([
+    "javascript:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "/relative-job",
+    "not a URL",
+  ])("rejects non-HTTP(S) posting URL: %s", (url) => {
+    const result = jobFeedItemSchema.safeParse({
+      id: "018f1ab2-3b5d-7c9e-8f01-123456789abd",
+      rank: 1,
+      score: 92,
+      reasons: [{ kind: "match", text: "직무가 일치합니다." }],
+      posting: { ...validPosting, url },
+    });
+
+    expect(result.success).toBe(false);
+  });
 });
