@@ -145,6 +145,10 @@ export class DiscoveryService {
     answerBody: z.infer<typeof answerRequestSchema>,
     em: EntityManager,
   ): Promise<SubmitTurnResult & { readonly fallback: boolean }> {
+    if (session.status === "criteria_ready" && answerBody.turnIndex === session.turnIndex) {
+      const latest = await this.criteriaService.getLatest(session.id);
+      return { status: "criteria_ready", criteria: latest.dto, estimatedCount: latest.estimatedCount, fallback: false };
+    }
     assertSessionStatus(session, "interviewing", "현재 상태에서는 답변을 제출할 수 없습니다.");
     if (session.turnIndex >= MAX_TURNS) {
       throw new TurnBudgetExceededException();

@@ -251,6 +251,7 @@ describe("DiscoveryService.submitAnswer — session state machine", () => {
     const criteriaService = {
       createInitialVersion: jest.fn().mockResolvedValue({ version: 1, payload: commitCriteria, sources: {}, rationale: "done", unfilledSlots: [] }),
       toDto: jest.fn().mockReturnValue({ version: 1 }),
+      getLatest: jest.fn().mockResolvedValue({ dto: { version: 1 }, estimatedCount: 120 }),
     };
     const contracts = { queryFromCriteria: (c: unknown) => c };
     const jobsService = { count: jest.fn().mockResolvedValue(120) };
@@ -272,5 +273,9 @@ describe("DiscoveryService.submitAnswer — session state machine", () => {
     expect(session.status).toBe("criteria_ready");
     expect(session.turnIndex).toBe(5);
     expect(criteriaService.createInitialVersion).toHaveBeenCalledWith(session, commitCriteria, {}, "done", []);
+
+    const replay = await service.submitAnswer(session, { turnIndex: 5, answer: "기술 적합도" });
+    expect(replay).toEqual({ status: "criteria_ready", criteria: { version: 1 }, estimatedCount: 120, fallback: false });
+    expect(runTurn).toHaveBeenCalledTimes(1);
   });
 });
