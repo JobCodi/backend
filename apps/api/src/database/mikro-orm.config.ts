@@ -10,8 +10,8 @@ import { IngestionRun } from "../modules/ingestion/entities/ingestion-run.entity
 
 /**
  * Entities are listed explicitly rather than glob-discovered — the list is
- * short, and it sidesteps ts-node/dist glob discrepancies between `npm run
- * start:dev` (runs from `src`) and the built app (runs from `dist`).
+ * short, and it sidesteps ts-node/dist glob discrepancies between the source
+ * development server (runs from `src`) and the built app (runs from `dist`).
  */
 export const ENTITIES = [
   DiscoverySession,

@@ -4,20 +4,17 @@
   "private": true,
   "description": "JobCodi backend monorepo — job posting aggregator with conversational criteria intake",
   "engines": {
-    "node": ">=20"
+    "node": ">=20",
+    "pnpm": ">=10"
   },
-  "workspaces": [
-    "packages/contracts",
-    "packages/job-mcp",
-    "packages/agent",
-    "apps/api"
-  ],
+  "packageManager": "pnpm@10.14.0",
   "scripts": {
-    "build": "npm run build --workspace @jobcodi/contracts && npm run build --workspace @jobcodi/job-mcp && npm run build --workspace @jobcodi/agent && npm run build --workspace @jobcodi/api",
-    "typecheck": "npm run build --workspace @jobcodi/contracts && npm run build --workspace @jobcodi/job-mcp && npm run build --workspace @jobcodi/agent && npm run typecheck --workspaces --if-present",
-    "lint": "npm run lint --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
-    "test:e2e": "npm run test:e2e --workspace @jobcodi/api",
+    "build": "pnpm --filter @jobcodi/contracts build && pnpm --filter @jobcodi/job-mcp build && pnpm --filter @jobcodi/agent build && pnpm --filter @jobcodi/api build",
+    "typecheck": "pnpm --filter @jobcodi/contracts build && pnpm --filter @jobcodi/job-mcp build && pnpm --filter @jobcodi/agent build && pnpm -r --if-present typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r --if-present test",
+    "test:e2e": "pnpm --filter @jobcodi/api test:e2e",
+    "dev:api": "pnpm --filter @jobcodi/api dev",
     "clean": "rimraf packages/*/dist apps/*/dist"
   },
   "devDependencies": {
@@ -28,7 +25,9 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.65.0"
   },
-  "overrides": {
-    "vite": "7.3.6"
+  "pnpm": {
+    "overrides": {
+      "vite": "7.3.6"
+    }
   }
 }

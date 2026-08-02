@@ -54,7 +54,7 @@ NestJS는 레거시 데코레이터(`experimentalDecorators: true`)를, TypeChai
 ## 시작하기
 
 ```bash
-npm install
+pnpm install --frozen-lockfile
 ```
 
 PostgreSQL을 띄우고 `.env`를 만든다.
@@ -66,26 +66,26 @@ cp .env.example .env
 빌드는 의존 순서대로 실행된다.
 
 ```bash
-npm run build
+pnpm build
 ```
 
 ## 마이그레이션과 개발 서버
 
 ```bash
-npm run migration:up --workspace @jobcodi/api
-npm run dev --workspace @jobcodi/api
+pnpm --filter @jobcodi/api migration:up
+pnpm dev:api
 ```
 
 ## 명령어
 
 | 명령 | 설명 |
 | --- | --- |
-| `npm run build` | 전 워크스페이스 빌드 (의존 순서) |
-| `npm run typecheck` | 전 워크스페이스 타입 체크 |
-| `npm run lint` | 전 워크스페이스 lint |
-| `npm test` | 전 워크스페이스 테스트 |
-| `npm run dev --workspace @jobcodi/api` | API 개발 서버 |
-| `npm run mcp:stdio --workspace @jobcodi/job-mcp` | MCP 서버를 stdio로 단독 실행 |
+| `pnpm build` | 전 워크스페이스 빌드 (의존 순서) |
+| `pnpm typecheck` | 전 워크스페이스 타입 체크 |
+| `pnpm lint` | 전 워크스페이스 lint |
+| `pnpm test` | 전 워크스페이스 테스트 |
+| `pnpm dev:api` | API 개발 서버 |
+| `pnpm --filter @jobcodi/job-mcp mcp:stdio` | MCP 서버를 stdio로 단독 실행 |
 
 ## 환경 변수
 

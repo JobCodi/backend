@@ -99,7 +99,7 @@ LangChain이나 MCP를 구현할 때는 다음 두 라이브러리를 쓴다. �
 완료를 주장하기 전에 실행한다:
 
 ```bash
-npm run lint && npm run typecheck && npm test && npm run build
+pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
 실행할 수 없는 검사가 있으면 PR에 이유를 적는다. 통과한 척하지 않는다.

@@ -12,10 +12,10 @@ import { GlobalExceptionFilter } from "../src/common/filters/http-exception.filt
  * and the mock-seed ingestion adapter (no external credentials either).
  *
  * REQUIRES A REACHABLE POSTGRES (`DATABASE_URL`) WITH MIGRATIONS APPLIED.
- * This suite is intentionally excluded from `npm test` (see
+ * This suite is intentionally excluded from `pnpm test` (see
  * jest.config.js's `testPathIgnorePatterns`) and only runs via
- * `npm run test:e2e`. See the final report for exact local setup steps
- * (`docker compose up -d postgres` + `npm run mikro-orm -- migration:up`).
+ * `pnpm --filter @jobcodi/api test:e2e`. See the final report for exact local setup steps
+ * (`docker compose up -d postgres` + `pnpm --filter @jobcodi/api migration:up`).
  */
 describe("Happy path (e2e)", () => {
   let app: INestApplication;

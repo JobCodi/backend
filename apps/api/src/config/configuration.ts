@@ -5,7 +5,7 @@ import { validateEnv } from "./env.schema";
 /**
  * `.env` lives at the monorepo root, but `ConfigModule`'s default envFilePath
  * is relative to `process.cwd()` — which is `apps/api/` when this app is
- * started via `npm run <script> --workspace @jobcodi/api`, not the repo root.
+ * started via `pnpm --filter @jobcodi/api <script>`, not the repo root.
  * `__dirname` at runtime is always `apps/api/dist/config` (the compiled
  * output), so resolving from there is cwd-independent.
  */

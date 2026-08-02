@@ -23,7 +23,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@jobcodi/contracts": "^0.1.0",
+    "@jobcodi/contracts": "workspace:*",
     "@theorvane/type-mcp": "^0.2.2",
     "zod": "^4.4.3"
   },

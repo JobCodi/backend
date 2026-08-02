@@ -201,7 +201,7 @@ modules/<feature>/
 - 테스트는 성공, 검증 실패, 상태 전이 실패를 각각 다룬다.
 - 수집 어댑터는 고정된 픽스처 응답으로 정규화 결과를 검증한다. 테스트에서 실제 외부 호출을 하지 않는다.
 - 크롤러 가드(robots.txt 판정, 레이트리밋, allowlist)는 단위 테스트 필수다.
-- PR에는 실제 명령 출력을 포함한다: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+- PR에는 실제 명령 출력을 포함한다: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
 
 ## 8. Issue 기반 워크플로
 

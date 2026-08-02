@@ -23,8 +23,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@jobcodi/contracts": "^0.1.0",
-    "@jobcodi/job-mcp": "^0.1.0",
+    "@jobcodi/contracts": "workspace:*",
+    "@jobcodi/job-mcp": "workspace:*",
     "@langchain/anthropic": "^1.5.2",
     "@langchain/core": "^1.2.3",
     "@langchain/openai": "^1.5.5",

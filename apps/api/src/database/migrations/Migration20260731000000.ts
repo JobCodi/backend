@@ -5,7 +5,7 @@ import { Migration } from "@mikro-orm/migrations";
  * (not CLI-generated) because this environment has no reachable Postgres
  * to generate/verify a migration against — see the final report for exact
  * verification steps the user should run locally
- * (`docker compose up -d postgres` + `npm run mikro-orm -- migration:up`).
+ * (`docker compose up -d postgres` + `pnpm --filter @jobcodi/api migration:up`).
  */
 export class Migration20260731000000 extends Migration {
   override async up(): Promise<void> {
