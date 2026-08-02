@@ -1,0 +1,135 @@
+import { Inject, Injectable, Logger } from "@nestjs/common";
+import { InjectRepository } from "@mikro-orm/nestjs";
+import type { EntityRepository } from "@mikro-orm/core";
+import { ConfigService } from "@nestjs/config";
+import type { CriteriaQuery, NormalizedPosting, SourceSummaryEntry } from "@jobcodi/contracts";
+import type { SourceAdapter, SourceStatus } from "@jobcodi/job-mcp";
+import { JOB_MCP } from "../../shared/esm-modules.tokens";
+import type { JobMcpModule } from "../../shared/esm-modules.types";
+import type { EnvConfig } from "../../config/env.schema";
+import { IngestionRun } from "./entities/ingestion-run.entity";
+import { loadAtsBoardsConfig } from "./ats-boards.util";
+
+const SOURCE_TIMEOUT_MS = 15_000;
+const MAX_RESULTS_PER_SOURCE = 100;
+/** Below this many DB-resident postings, a session-confirm trigger also calls out to adapters (ingestion.md §9). */
+export const MIN_RESIDENT_POSTINGS_BEFORE_FETCH = 20;
+
+export interface CollectionOutcome {
+  readonly normalizedBySource: ReadonlyMap<string, readonly NormalizedPosting[]>;
+  readonly sourceSummary: readonly SourceSummaryEntry[];
+}
+
+@Injectable()
+export class IngestionService {
+  private readonly logger = new Logger(IngestionService.name);
+
+  constructor(
+    @Inject(JOB_MCP) private readonly jobMcp: JobMcpModule,
+    private readonly configService: ConfigService<EnvConfig, true>,
+    @InjectRepository(IngestionRun) private readonly runRepo: EntityRepository<IngestionRun>,
+  ) {}
+
+  private buildAdapters(): readonly SourceAdapter[] {
+    const boards = loadAtsBoardsConfig();
+    return [
+      this.jobMcp.createWork24Adapter(),
+      this.jobMcp.createSaraminAdapter(),
+      this.jobMcp.createGreenhouseAdapter({ boards: boards.greenhouse }),
+      this.jobMcp.createLeverAdapter({ companies: boards.lever }),
+      this.jobMcp.createHtmlCrawlAdapter(),
+      this.jobMcp.createMockSeedAdapter(),
+    ];
+  }
+
+  /** `GET /ingestion/sources` — public-safe status only, no secrets. */
+  listSources(): readonly SourceStatus[] {
+    return this.buildAdapters().map((adapter) => this.jobMcp.describeSource(adapter));
+  }
+
+  private userAgent(): string {
+    return this.configService.get("INGEST_USER_AGENT", { infer: true });
+  }
+
+  /**
+   * Runs every enabled adapter for `query`, normalizes + dedupe-keys the
+   * results, and records one `ingestion_run` row per source
+   * (data-model.md). Adapter failures never abort the whole run
+   * (ingestion.md §10) — they're reflected in `sourceSummary`.
+   */
+  async collectFor(query: CriteriaQuery, trigger: "session" | "scheduled" | "manual" = "session"): Promise<CollectionOutcome> {
+    const adapters = this.buildAdapters();
+    const normalizedBySource = new Map<string, readonly NormalizedPosting[]>();
+    const summary: SourceSummaryEntry[] = [];
+
+    await Promise.all(
+      adapters.map(async (adapter) => {
+        if (!adapter.isEnabled()) {
+          summary.push({
+            sourceId: adapter.id,
+            kind: adapter.kind,
+            displayName: adapter.displayName,
+            status: "skipped",
+            fetched: 0,
+            skipReason: adapter.disabledReason(),
+          });
+          return;
+        }
+
+        const run = new IngestionRun();
+        run.trigger = trigger;
+        run.sourceId = adapter.id;
+        run.query = query;
+        this.runRepo.getEntityManager().persist(run);
+
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), SOURCE_TIMEOUT_MS);
+        try {
+          const result = await adapter.search(query, {
+            signal: controller.signal,
+            maxResults: MAX_RESULTS_PER_SOURCE,
+            userAgent: this.userAgent(),
+          });
+          const normalized = result.postings.map((raw) =>
+            this.jobMcp.withDedupeKey(this.jobMcp.normalizePosting(raw, adapter.id)),
+          );
+          normalizedBySource.set(adapter.id, normalized);
+
+          run.status = result.errors.length === 0 ? "succeeded" : "partial";
+          run.fetchedCount = result.postings.length;
+          run.errors = result.errors;
+          run.finishedAt = new Date();
+
+          summary.push({
+            sourceId: adapter.id,
+            kind: adapter.kind,
+            displayName: adapter.displayName,
+            status: result.errors.length === 0 ? "succeeded" : "partial",
+            fetched: result.postings.length,
+            skipReason: null,
+          });
+        } catch (cause) {
+          const message = cause instanceof Error ? cause.message : "Unknown ingestion failure.";
+          this.logger.warn(`Source "${adapter.id}" failed: ${message}`);
+          run.status = "failed";
+          run.errors = [{ stage: "search", message }];
+          run.finishedAt = new Date();
+
+          summary.push({
+            sourceId: adapter.id,
+            kind: adapter.kind,
+            displayName: adapter.displayName,
+            status: "failed",
+            fetched: 0,
+            skipReason: null,
+          });
+        } finally {
+          clearTimeout(timeout);
+        }
+      }),
+    );
+
+    await this.runRepo.getEntityManager().flush();
+    return { normalizedBySource, sourceSummary: summary };
+  }
+}

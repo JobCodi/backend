@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: jobcodi
+      POSTGRES_PASSWORD: jobcodi
+      POSTGRES_DB: jobcodi
+    ports:
+      - "5432:5432"
+    volumes:
+      - jobcodi_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobcodi -d jobcodi"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  jobcodi_postgres_data:

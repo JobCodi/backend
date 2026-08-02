@@ -4,21 +4,30 @@
   "private": true,
   "description": "JobCodi backend monorepo — job posting aggregator with conversational criteria intake",
   "engines": {
-    "node": ">=20"
+    "node": ">=20",
+    "pnpm": ">=10"
   },
-  "workspaces": [
-    "packages/contracts"
-  ],
+  "packageManager": "pnpm@10.14.0",
   "scripts": {
-    "build": "npm run build --workspace @jobcodi/contracts",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "lint": "npm run lint --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
+    "build": "pnpm --filter @jobcodi/contracts build && pnpm --filter @jobcodi/job-mcp build && pnpm --filter @jobcodi/agent build && pnpm --filter @jobcodi/api build",
+    "typecheck": "pnpm --filter @jobcodi/contracts build && pnpm --filter @jobcodi/job-mcp build && pnpm --filter @jobcodi/agent build && pnpm -r --if-present typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r --if-present test",
+    "test:e2e": "pnpm --filter @jobcodi/api test:e2e",
+    "dev:api": "pnpm --filter @jobcodi/api dev",
     "clean": "rimraf packages/*/dist apps/*/dist"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/node": "^22.15.3",
+    "eslint": "^10.8.0",
     "rimraf": "^6.0.1",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.65.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "vite": "7.3.6"
+    }
   }
 }

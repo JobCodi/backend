@@ -1,0 +1,37 @@
+import { defineConfig } from "@mikro-orm/postgresql";
+import { Migrator } from "@mikro-orm/migrations";
+import { DiscoverySession } from "../modules/sessions/entities/discovery-session.entity";
+import { DiscoveryTurn } from "../modules/discovery/entities/discovery-turn.entity";
+import { SearchCriteriaVersion } from "../modules/criteria/entities/search-criteria-version.entity";
+import { JobPosting } from "../modules/jobs/entities/job-posting.entity";
+import { JobFeed } from "../modules/feed/entities/job-feed.entity";
+import { JobFeedItem } from "../modules/feed/entities/job-feed-item.entity";
+import { IngestionRun } from "../modules/ingestion/entities/ingestion-run.entity";
+
+/**
+ * Entities are listed explicitly rather than glob-discovered — the list is
+ * short, and it sidesteps ts-node/dist glob discrepancies between the source
+ * development server (runs from `src`) and the built app (runs from `dist`).
+ */
+export const ENTITIES = [
+  DiscoverySession,
+  DiscoveryTurn,
+  SearchCriteriaVersion,
+  JobPosting,
+  JobFeed,
+  JobFeedItem,
+  IngestionRun,
+];
+
+export default defineConfig({
+  clientUrl: process.env["DATABASE_URL"] ?? "postgresql://jobcodi:jobcodi@localhost:5432/jobcodi",
+  entities: ENTITIES,
+  extensions: [Migrator],
+  migrations: {
+    path: "dist/database/migrations",
+    pathTs: "src/database/migrations",
+    tableName: "mikro_orm_migrations",
+    transactional: true,
+  },
+  debug: process.env["MIKRO_ORM_DEBUG"] === "true",
+});

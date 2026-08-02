@@ -156,7 +156,7 @@ POST /api/v1/sessions { goalInput }
 ### 4.2 대화 턴
 
 ```text
-POST /api/v1/sessions/:id/turns { answer }
+POST /api/v1/sessions/:id/turns { turnIndex, answer }
   → 세션 상태 검증 (interviewing인지, turnIndex < 5인지)
   → discovery_turn INSERT (answer)
   → 에이전트 호출

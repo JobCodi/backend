@@ -84,7 +84,7 @@ base URL: `/api/v1`
 }
 ```
 
-**503** — LLM 호출 실패 시에도 세션은 만들어지고 폴백 질문이 반환된다. `"fallback": true`가 붙는다.
+**201 — LLM 호출이 실패하거나 API 키가 없으면 세션은 정상 생성되고 결정론적 폴백 질문이 반환된다. 이 경우 응답에 `"fallback": true`가 붙는다.**
 
 ### `GET /sessions/:id`
 
@@ -114,10 +114,10 @@ base URL: `/api/v1`
 **Request**
 
 ```json
-{ "answer": "Java랑 Spring 공부하고 있어요", "choiceValue": null }
+{ "turnIndex": 2, "answer": "Java랑 Spring 공부하고 있어요", "choiceValue": null }
 ```
 
-`choiceValue`가 있으면 선택지를 고른 것, `answer`만 있으면 자유 입력이다. 둘 다 없으면 400.
+`turnIndex`는 화면에 표시된 질문의 `turn.index`를 그대로 보내야 한다. 서버는 같은 `turnIndex`가 재전송되면 LLM을 다시 실행하지 않고 저장된 다음 질문을 반환한다. `choiceValue`가 있으면 선택지를 고른 것, `answer`만 있으면 자유 입력이다. 둘 다 없거나 `turnIndex`가 현재 질문과 맞지 않으면 400/409.
 
 **200 — 대화 계속**
 
@@ -292,6 +292,12 @@ base URL: `/api/v1`
 | `limit` | 20 | 최대 50 |
 | `sort` | `score` | `score` \| `recent` \| `deadline` |
 | `minScore` | 0 | 이 점수 미만 제외 |
+
+### `GET /sessions/:id/feed/:itemId`
+
+피드 항목 하나를 반환한다. 응답은 `GET /sessions/:id/feed`의 `items[]` 원소와 같은 형태다 (`score`, `reasons`, `posting`).
+
+공고 상세 화면은 매칭 근거를 보여줘야 하므로 `GET /jobs/:id`가 아니라 이 엔드포인트를 쓴다. `GET /jobs/:id`는 공고 메타데이터만 주고 점수·근거가 없다. 세션에 속하지 않은 `itemId`는 `404 JOB_NOT_FOUND`.
 
 ### `POST /sessions/:id/feed/refresh`
 
