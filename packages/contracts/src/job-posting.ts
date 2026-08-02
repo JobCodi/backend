@@ -15,6 +15,18 @@ import { jobFamilySchema, roleCodeSchema } from "./taxonomy.js";
  * 공고 **본문은 포함되지 않는다.** 메타데이터, 추출 키워드, 원문 링크만
  * 저장·노출한다 (ingestion.md §5).
  */
+export const httpUrlSchema = z.string().url().refine(
+  (value) => {
+    try {
+      const protocol = new URL(value).protocol;
+      return protocol === "http:" || protocol === "https:";
+    } catch {
+      return false;
+    }
+  },
+  { message: "URL은 절대 HTTP(S) URL이어야 합니다." },
+);
+
 export const jobPostingSchema = z.object({
   id: z.string().uuid(),
   title: z.string().min(1),
@@ -32,7 +44,7 @@ export const jobPostingSchema = z.object({
   salaryMax: z.number().int().nullable(),
   salaryText: z.string().nullable(),
   techStack: z.array(z.string()),
-  url: z.string().url(),
+  url: httpUrlSchema,
   postedAt: z.string().nullable(),
   closesAt: z.string().nullable(),
   isRolling: z.boolean(),

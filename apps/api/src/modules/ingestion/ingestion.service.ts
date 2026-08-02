@@ -90,22 +90,32 @@ export class IngestionService {
             maxResults: MAX_RESULTS_PER_SOURCE,
             userAgent: this.userAgent(),
           });
-          const normalized = result.postings.map((raw) =>
-            this.jobMcp.withDedupeKey(this.jobMcp.normalizePosting(raw, adapter.id)),
-          );
+          const errors = [...result.errors];
+          const normalized: NormalizedPosting[] = [];
+          for (const raw of result.postings) {
+            const posting = this.jobMcp.normalizePosting(raw, adapter.id);
+            if (posting === null) {
+              errors.push({
+                stage: "normalize",
+                message: "Skipped a posting with an invalid outbound URL.",
+              });
+              continue;
+            }
+            normalized.push(this.jobMcp.withDedupeKey(posting));
+          }
           normalizedBySource.set(adapter.id, normalized);
 
-          run.status = result.errors.length === 0 ? "succeeded" : "partial";
-          run.fetchedCount = result.postings.length;
-          run.errors = result.errors;
+          run.status = errors.length === 0 ? "succeeded" : "partial";
+          run.fetchedCount = normalized.length;
+          run.errors = errors;
           run.finishedAt = new Date();
 
           summary.push({
             sourceId: adapter.id,
             kind: adapter.kind,
             displayName: adapter.displayName,
-            status: result.errors.length === 0 ? "succeeded" : "partial",
-            fetched: result.postings.length,
+            status: errors.length === 0 ? "succeeded" : "partial",
+            fetched: normalized.length,
             skipReason: null,
           });
         } catch (cause) {

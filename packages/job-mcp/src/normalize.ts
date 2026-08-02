@@ -4,6 +4,7 @@ import {
   EXPERIENCE_LEVEL_LABELS,
   JOB_FAMILY_TAXONOMY,
   REGION_LABELS,
+  httpUrlSchema,
   type CompanySize,
   type EmploymentType,
   type ExperienceLevel,
@@ -329,7 +330,12 @@ function escapeRegExp(value: string): string {
  * hashing and then discarded — it is never copied onto the normalized
  * record (ingestion.md §5).
  */
-export function normalizePosting(raw: RawPosting, sourceId: string): NormalizedPosting {
+export function normalizePosting(raw: RawPosting, sourceId: string): NormalizedPosting | null {
+  const url = httpUrlSchema.safeParse(raw.url);
+  if (!url.success) {
+    return null;
+  }
+
   const companyName = normalizeCompanyName(raw.companyName);
   const { size, inferred } = inferCompanySize(
     null,
@@ -370,7 +376,7 @@ export function normalizePosting(raw: RawPosting, sourceId: string): NormalizedP
     salaryText: raw.salaryText,
     techStack,
     keywords,
-    url: raw.url,
+    url: url.data,
     postedAt: raw.postedAt,
     closesAt: raw.closesAt,
     isRolling: raw.closesAt === null,
