@@ -1,4 +1,4 @@
-import { SessionStateInvalidException, TurnBudgetExceededException } from "../../../common/exceptions/domain.exception";
+import { SessionStateInvalidException, TurnBudgetExceededException, ValidationFailedException } from "../../../common/exceptions/domain.exception";
 import { DiscoveryService } from "../discovery.service";
 import { DiscoverySession } from "../../sessions/entities/discovery-session.entity";
 import { DiscoveryTurn } from "../entities/discovery-turn.entity";
@@ -53,6 +53,31 @@ describe("DiscoveryService.submitAnswer — session state machine", () => {
 
     const session = makeSession("interviewing", 5);
     await expect(service.submitAnswer(session, { choiceValue: "BACKEND" })).rejects.toBeInstanceOf(TurnBudgetExceededException);
+  });
+
+  it("rejects a choice value not offered by the pending turn", async () => {
+    const pendingTurn = Object.assign(new DiscoveryTurn(), {
+      index: 1,
+      slot: "role_detail",
+      question: "?",
+      choices: [{ value: "BACKEND", label: "백엔드" }],
+      answer: null,
+      criteriaPatch: {},
+    });
+    const turnRepo = makeTurnRepo(pendingTurn, []);
+    const service = new DiscoveryService(
+      turnRepo as never,
+      {} as never,
+      { createDiscoveryAgent: jest.fn() } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    const session = makeSession("interviewing", 0);
+
+    await expect(service.submitAnswer(session, { choiceValue: "UNLISTED" })).rejects.toBeInstanceOf(ValidationFailedException);
+    expect(pendingTurn.answer).toBeNull();
   });
 
   it("advances turnIndex and persists a new turn row on a normal answer", async () => {
@@ -125,7 +150,7 @@ describe("DiscoveryService.submitAnswer — session state machine", () => {
     );
     const session = makeSession("interviewing", 4);
 
-    await expect(service.submitAnswer(session, { choiceValue: "TECH_FIT" })).rejects.toBeInstanceOf(SessionStateInvalidException);
+    await expect(service.submitAnswer(session, { answer: "기술 적합도" })).rejects.toBeInstanceOf(SessionStateInvalidException);
     expect(session.turnIndex).toBe(4);
     expect(pendingTurn.answer).toBeNull();
     expect(turnRepo.getEntityManager().flush).not.toHaveBeenCalled();
@@ -182,7 +207,7 @@ describe("DiscoveryService.submitAnswer — session state machine", () => {
     );
 
     const session = makeSession("interviewing", 4);
-    const result = await service.submitAnswer(session, { choiceValue: "TECH_FIT" });
+    const result = await service.submitAnswer(session, { answer: "기술 적합도" });
 
     expect(result.status).toBe("criteria_ready");
     expect(session.status).toBe("criteria_ready");

@@ -78,6 +78,7 @@ export class CriteriaService {
 
   /** `PATCH /sessions/:id/criteria` — array fields are replaced, not merged (criteria.ts's `mergeCriteriaPatch`). */
   async patch(session: DiscoverySession, patchRaw: unknown): Promise<{ dto: CriteriaResponseDto; estimatedCount: number }> {
+    assertSessionStatus(session, "criteria_ready", "수집이 시작된 뒤에는 조건을 수정할 수 없습니다.");
     const latest = await this.getLatestEntityOrThrow(session.id);
     const patch = parseOrThrow(this.contracts.criteriaPatchSchema, patchRaw);
     const base = this.contracts.searchCriteriaSchema.parse(latest.payload);

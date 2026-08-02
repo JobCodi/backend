@@ -11,7 +11,7 @@ import { JobsService } from "../jobs/jobs.service";
 import { CriteriaService } from "../criteria/criteria.service";
 import { DiscoverySession } from "../sessions/entities/discovery-session.entity";
 import { assertSessionStatus } from "../sessions/session-lifecycle.util";
-import { TurnBudgetExceededException, SessionStateInvalidException } from "../../common/exceptions/domain.exception";
+import { TurnBudgetExceededException, SessionStateInvalidException, ValidationFailedException } from "../../common/exceptions/domain.exception";
 import { z } from "zod";
 import { parseOrThrow } from "../../common/utils/validate.util";
 import { DiscoveryTurn } from "./entities/discovery-turn.entity";
@@ -116,6 +116,9 @@ export class DiscoveryService {
     const matchedChoice = (pendingTurn.choices as { value: string; label: string }[] | null)?.find(
       (choice) => choice.value === choiceValue,
     );
+    if (choiceValue !== null && matchedChoice === undefined) {
+      throw new ValidationFailedException([{ field: "choiceValue", message: "현재 질문에서 선택할 수 없는 값입니다." }]);
+    }
     const text = answerBody.answer ?? matchedChoice?.label ?? choiceValue ?? "";
 
     const historyEntries = await this.history(session);

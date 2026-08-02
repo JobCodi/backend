@@ -54,6 +54,15 @@ describe("CriteriaService.confirm", () => {
 });
 
 describe("CriteriaService.patch", () => {
+  it("rejects edits after collection has started", async () => {
+    const base = Object.assign(new SearchCriteriaVersion(), { version: 1, payload: {}, sources: {} });
+    const repo = makeRepo(base);
+    const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, {} as never, {} as never);
+
+    await expect(service.patch(makeSession("collecting"), { regions: ["BUSAN"] })).rejects.toBeInstanceOf(SessionStateInvalidException);
+    expect(repo.getEntityManager().persist).not.toHaveBeenCalled();
+  });
+
   it("creates a new version (array replace, not merge) and marks touched fields as manual origin", async () => {
     const base = Object.assign(new SearchCriteriaVersion(), {
       version: 1,

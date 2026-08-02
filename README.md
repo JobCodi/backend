@@ -69,13 +69,10 @@ cp .env.example .env
 npm run build
 ```
 
-마이그레이션과 개발 서버:
+## 마이그레이션과 개발 서버
 
 ```bash
 npm run migration:up --workspace @jobcodi/api
-```
-
-```bash
 npm run dev --workspace @jobcodi/api
 ```
 

@@ -10,10 +10,12 @@
     "typecheck": "tsc --project tsconfig.json --noEmit",
     "lint": "eslint -c ../../eslint.config.mjs src",
     "start": "node dist/main.js",
-    "start:dev": "tsc --project tsconfig.build.json --watch",
+    "start:dev": "node --watch -r ts-node/register src/main.ts",
+    "dev": "npm run start:dev",
     "test": "jest",
     "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.e2e.config.js",
-    "mikro-orm": "mikro-orm"
+    "mikro-orm": "mikro-orm",
+    "migration:up": "mikro-orm migration:up"
   },
   "dependencies": {
     "@jobcodi/contracts": "^0.1.0",
