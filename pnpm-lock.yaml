@@ -32,9 +32,15 @@ importers:
 
   apps/api:
     dependencies:
+      '@jobcodi/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
       '@jobcodi/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@jobcodi/job-mcp':
+        specifier: workspace:*
+        version: link:../../packages/job-mcp
       '@mikro-orm/core':
         specifier: ^6.6.16
         version: 6.6.16

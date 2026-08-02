@@ -43,7 +43,7 @@ describe("CriteriaService.confirm", () => {
     expect(feedService.beginCollection).not.toHaveBeenCalled();
   });
 
-  it("returns the active feed when confirmation is retried after collection starts", async () => {
+  it("reschedules the active feed when confirmation is retried after collection starts", async () => {
     const session = makeSession("collecting");
     const repo = makeRepo(null, session);
     const existingFeed = { id: "feed-existing", criteria: { version: 1 } };
@@ -54,7 +54,7 @@ describe("CriteriaService.confirm", () => {
     const result = await service.confirm(session);
 
     expect(result).toEqual({ feedId: "feed-existing", criteriaVersion: 1 });
-    expect(feedService.startCollection).not.toHaveBeenCalled();
+    expect(feedService.startCollection).toHaveBeenCalledWith("feed-existing");
   });
 
   it("transitions criteria_ready→collecting, creates the feed in the lock transaction, then starts collection", async () => {

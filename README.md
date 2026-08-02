@@ -57,7 +57,7 @@ NestJS는 레거시 데코레이터(`experimentalDecorators: true`)를, TypeChai
 pnpm install --frozen-lockfile
 ```
 
-PostgreSQL을 띄우고 `.env`를 만든다.
+PostgreSQL을 띄우고 `.env`를 만든다. `docker-compose.yml`의 개발 DB를 쓸 때는 `.env`의 `DATABASE_URL`에서 `***`를 compose의 `POSTGRES_PASSWORD`와 같은 값으로 바꾼 뒤 migration을 실행한다.
 
 ```bash
 cp .env.example .env
@@ -85,7 +85,6 @@ pnpm dev:api
 | `pnpm lint` | 전 워크스페이스 lint |
 | `pnpm test` | 전 워크스페이스 테스트 |
 | `pnpm dev:api` | API 개발 서버 |
-| `pnpm --filter @jobcodi/job-mcp mcp:stdio` | MCP 서버를 stdio로 단독 실행 |
 
 ## 환경 변수
 

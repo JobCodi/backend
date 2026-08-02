@@ -116,7 +116,7 @@ export class CriteriaService {
       if (lockedSession.status === "collecting") {
         const existingFeed = await feedRepo.findOne({ session: lockedSession.id }, { orderBy: { createdAt: "desc" }, populate: ["criteria"] });
         if (existingFeed !== null) {
-          return { feed: existingFeed, shouldStart: false };
+          return { feed: existingFeed, shouldStart: true };
         }
       }
 

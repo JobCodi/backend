@@ -44,6 +44,7 @@ const REFRESH_MIN_INTERVAL_MS = 5 * 60 * 1000;
 @Injectable()
 export class FeedService {
   private readonly logger = new Logger(FeedService.name);
+  private readonly scheduledFeedIds = new Set<string>();
 
   constructor(
     @InjectRepository(JobFeed) private readonly feedRepo: EntityRepository<JobFeed>,
@@ -60,9 +61,17 @@ export class FeedService {
   }
 
   startCollection(feedId: string): void {
-    void this.runCollection(feedId).catch((cause: unknown) => {
-      this.logger.error(`Collection failed for feed ${feedId}: ${cause instanceof Error ? cause.message : "unknown error"}`);
-    });
+    if (this.scheduledFeedIds.has(feedId)) {
+      return;
+    }
+    this.scheduledFeedIds.add(feedId);
+    void this.runCollection(feedId)
+      .catch((cause: unknown) => {
+        this.logger.error(`Collection failed for feed ${feedId}: ${cause instanceof Error ? cause.message : "unknown error"}`);
+      })
+      .finally(() => {
+        this.scheduledFeedIds.delete(feedId);
+      });
   }
 
   /**
