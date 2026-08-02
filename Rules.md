@@ -1,21 +1,21 @@
 # JobCodi Backend Rules
 
-이 문서는 JobCodi 백엔드 모노레포의 구조와 TypeScript 규약을 정의한다.
+이 문서는 JobCodi 단일 NestJS 백엔드 레포의 구조와 TypeScript 규약을 정의한다.
 
-## 1. 모노레포 구조
+## 1. 단일 레포 구조
 
-npm workspaces. 패키지는 데코레이터 모드로 나뉜다.
+단일 NestJS 레포 안에서 내부 모듈은 데코레이터 모드로 분리한다.
 
 ```text
 backend/
-├── package.json                  # workspaces 루트
-├── tsconfig.base.json            # 공통 컴파일러 옵션 (데코레이터 플래그는 제외)
-├── apps/
-│   └── api/                      @jobcodi/api
-└── packages/
-    ├── contracts/                @jobcodi/contracts
-    ├── job-mcp/                  @jobcodi/job-mcp
-    └── agent/                    @jobcodi/agent
+├── package.json                  # 단일 앱 root
+├── tsconfig.json                 # NestJS(CJS) 컴파일러 옵션
+├── tsconfig.internal.json        # internal ESM 공통 옵션
+├── src/                          # NestJS HTTP API
+└── internal/
+    ├── contracts/                # zod contracts
+    ├── job-mcp/                  # TypeMCP ESM 모듈
+    └── agent/                    # TypeChain ESM 모듈
 ```
 
 | 패키지 | 데코레이터 | 모듈 | 책임 |
@@ -23,31 +23,31 @@ backend/
 | `contracts` | 없음 | ESM | zod 스키마와 타입 정본 |
 | `job-mcp` | 표준 (Stage 3) | ESM | TypeMCP 서버 선언, `JobQueryPort` |
 | `agent` | 표준 (Stage 3) | ESM | TypeChain 에이전트, 모델 프로바이더 |
-| `api` | 레거시 (`experimentalDecorators`) | CJS | NestJS HTTP, MikroORM, 수집, 스코어링 |
+| `src` | 레거시 (`experimentalDecorators`) | CJS | NestJS HTTP, MikroORM, 수집, 스코어링 |
 
 ### 1.1 의존 방향
 
 ```text
-contracts → job-mcp → agent → api
+contracts → job-mcp → agent → src
 ```
 
-**역방향 임포트는 금지한다.** `contracts`가 `api`를 알아서는 안 되고, `job-mcp`가 MikroORM을 알아서는 안 된다. DB 접근이 필요하면 포트 인터페이스를 선언하고 `api`가 구현을 주입한다.
+**역방향 임포트는 금지한다.** `contracts`가 `src`를 알아서는 안 되고, `job-mcp`가 MikroORM을 알아서는 안 된다. DB 접근이 필요하면 포트 인터페이스를 선언하고 `src`가 구현을 주입한다.
 
 ### 1.2 데코레이터 경계 규칙
 
 `experimentalDecorators`는 tsconfig 단위 플래그다. 한 컴파일 유닛에서 레거시와 표준 데코레이터를 섞을 수 없다.
 
 - **표준 데코레이터 패키지**(`job-mcp`, `agent`)에 NestJS 데코레이터(`@Injectable`, `@Module` 등)를 쓰지 않는다.
-- **NestJS 앱**(`api`)에 `@McpTool`, `@Tool`, `@Agent`를 쓰지 않는다.
-- `api`에서 ESM 패키지의 **런타임 값**을 쓸 때는 `await import()`를 쓴다. 최상단 `import`는 타입 전용(`import type`)만 허용한다.
+- **NestJS 앱**(`src`)에 `@McpTool`, `@Tool`, `@Agent`를 쓰지 않는다.
+- `src`에서 내부 ESM 모듈의 **런타임 값**을 쓸 때는 `importInternalEsm()`을 쓴다. 최상단 `import`는 타입 전용(`import type`)만 허용한다.
 
 ```ts
-// ✅ api에서 타입은 정적으로
+// ✅ src에서 타입은 정적으로
 import type { DiscoveryAgentHandle } from "@jobcodi/agent";
 
-// ✅ 런타임 값은 async provider 안에서 동적으로
+// ✅ 런타임 값은 async provider 안에서 내부 ESM loader로
 useFactory: async () => {
-  const { createDiscoveryAgent } = await import("@jobcodi/agent");
+  const { createDiscoveryAgent } = await importInternalEsm("agent");
   return createDiscoveryAgent(/* ... */);
 }
 
@@ -73,12 +73,12 @@ export class JobMcpServer {
 }
 ```
 
-## 2. NestJS 앱 구조 (`apps/api`)
+## 2. NestJS 앱 구조 (`root NestJS app`)
 
 기능 우선 구조. 도메인 코드는 소유 모듈 가까이 둔다.
 
 ```text
-apps/api/src/
+src/
 ├── main.ts
 ├── app.module.ts
 ├── common/

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-이 레포는 JobCodi 백엔드 모노레포다 (NestJS + TypeChain + TypeMCP).
+이 레포는 JobCodi 단일 NestJS 백엔드 레포다 (NestJS + TypeChain + TypeMCP).
 
 ## 필수 규칙
 
@@ -27,15 +27,15 @@
 
 ### 1. 데코레이터 모드를 섞는 것
 
-`apps/api`는 레거시 데코레이터, `packages/job-mcp`와 `packages/agent`는 표준 Stage 3 데코레이터다. 한 tsconfig에서 공존할 수 없다.
+`root NestJS app`는 레거시 데코레이터, `internal/job-mcp`와 `internal/agent`는 표준 Stage 3 데코레이터다. 한 tsconfig에서 공존할 수 없다.
 
-- NestJS 데코레이터(`@Injectable`, `@Module`, `@Controller`)를 `packages/*`에 쓰지 않는다.
-- `@McpTool`, `@Tool`, `@Agent`를 `apps/api`에 쓰지 않는다.
+- NestJS 데코레이터(`@Injectable`, `@Module`, `@Controller`)를 `internal/*`에 쓰지 않는다.
+- `@McpTool`, `@Tool`, `@Agent`를 `root NestJS app`에 쓰지 않는다.
 - 새 tsconfig를 만들 때 `experimentalDecorators`를 어느 쪽에 맞출지 먼저 확인한다.
 
 ### 2. ESM 패키지를 CJS 앱에서 정적 임포트하는 것
 
-`@jobcodi/agent`와 `@jobcodi/job-mcp`는 ESM 전용이고 `apps/api`는 CJS다.
+`@jobcodi/agent`와 `@jobcodi/job-mcp`는 ESM 전용이고 `root NestJS app`는 CJS다.
 
 ```ts
 import type { X } from "@jobcodi/agent";              // ✅ 타입은 정적으로

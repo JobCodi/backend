@@ -2,32 +2,35 @@
   "name": "jobcodi-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "JobCodi backend monorepo — job posting aggregator with conversational criteria intake",
-  "engines": {
-    "node": ">=20",
-    "pnpm": ">=10"
-  },
+  "description": "JobCodi NestJS API — conversational job posting aggregator",
+  "main": "dist/main.js",
+  "engines": { "node": ">=20", "pnpm": ">=10" },
   "packageManager": "pnpm@10.14.0",
   "scripts": {
-    "build": "pnpm --filter @jobcodi/contracts build && pnpm --filter @jobcodi/job-mcp build && pnpm --filter @jobcodi/agent build && pnpm --filter @jobcodi/api build",
-    "typecheck": "pnpm --filter @jobcodi/contracts build && pnpm --filter @jobcodi/job-mcp build && pnpm --filter @jobcodi/agent build && pnpm -r --if-present typecheck",
-    "lint": "pnpm -r --if-present lint",
-    "test": "pnpm -r --if-present test",
-    "test:e2e": "pnpm --filter @jobcodi/api test:e2e",
-    "dev:api": "pnpm --filter @jobcodi/api dev",
-    "clean": "rimraf packages/*/dist apps/*/dist"
+    "build:contracts": "tsc --project internal/contracts/tsconfig.json",
+    "build:job-mcp": "tsc --project internal/job-mcp/tsconfig.json",
+    "build:agent": "tsc --project internal/agent/tsconfig.json",
+    "build": "rimraf dist && pnpm build:contracts && pnpm build:job-mcp && pnpm build:agent && tsc --project tsconfig.build.json && cp internal/contracts/package.runtime.json dist/internal/contracts/package.json && cp internal/job-mcp/package.runtime.json dist/internal/job-mcp/package.json && cp internal/agent/package.runtime.json dist/internal/agent/package.json",
+    "typecheck": "pnpm build:contracts && pnpm build:job-mcp && pnpm build:agent && tsc --project tsconfig.json --noEmit",
+    "lint": "eslint src internal",
+    "start": "node dist/main.js",
+    "start:dev": "node --watch -r ts-node/register src/main.ts",
+    "dev": "pnpm start:dev",
+    "test": "vitest run internal/contracts/src internal/job-mcp/src internal/agent/src && jest",
+    "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --config test/jest-e2e.config.js",
+    "mikro-orm": "mikro-orm",
+    "migration:up": "mikro-orm migration:up",
+    "clean": "rimraf dist"
+  },
+  "dependencies": {
+    "@mikro-orm/core": "^6.6.16", "@mikro-orm/migrations": "^6.6.16", "@mikro-orm/nestjs": "^6.1.2", "@mikro-orm/postgresql": "^6.6.16", "@nestjs/common": "^11.1.28", "@nestjs/config": "^4.0.4", "@nestjs/core": "^11.1.28", "@nestjs/platform-express": "^11.1.28", "@nestjs/schedule": "^6.1.3", "@langchain/anthropic": "^1.5.2", "@langchain/core": "^1.2.3", "@langchain/openai": "^1.5.5", "@theorvane/type-chain": "^0.1.1", "@theorvane/type-mcp": "^0.2.2", "langchain": "^1.5.4", "pg": "^8.22.0", "reflect-metadata": "^0.2.2", "rxjs": "^7.8.2", "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "@types/node": "^22.15.3",
-    "eslint": "^10.8.0",
-    "rimraf": "^6.0.1",
-    "typescript": "^5.9.3",
-    "typescript-eslint": "^8.65.0"
+    "@eslint/js": "^10.0.1", "@mikro-orm/cli": "^6.6.16", "@nestjs/testing": "^11.1.28", "@types/express": "^5.0.6", "@types/jest": "^30.0.0", "@types/node": "^22.15.3", "@types/pg": "^8.11.10", "@types/supertest": "^6.0.3", "eslint": "^10.8.0", "jest": "^30.4.2", "rimraf": "^6.0.1", "source-map-support": "^0.5.21", "supertest": "^7.2.1", "ts-jest": "^29.4.12", "ts-node": "^10.9.2", "typescript": "^5.9.3", "typescript-eslint": "^8.65.0", "vitest": "^4.1.10"
   },
   "pnpm": {
-    "overrides": {
-      "vite": "7.3.6"
-    }
-  }
+    "overrides": { "@rushstack/node-core-library>ajv": ">=8.18.0", "vite": "7.3.6" },
+    "onlyBuiltDependencies": ["esbuild", "unrs-resolver"]
+  },
+  "mikro-orm": { "useTsNode": true, "configPaths": ["./src/database/mikro-orm.config.ts", "./dist/database/mikro-orm.config.js"] }
 }
