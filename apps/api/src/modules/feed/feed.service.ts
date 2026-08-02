@@ -55,6 +55,16 @@ export class FeedService {
     @Inject(JOB_MCP) private readonly jobMcp: JobMcpModule,
   ) {}
 
+  async getLatestForSession(sessionId: string): Promise<JobFeed | null> {
+    return this.feedRepo.findOne({ session: sessionId }, { orderBy: { createdAt: "desc" }, populate: ["criteria"] });
+  }
+
+  startCollection(feedId: string): void {
+    void this.runCollection(feedId).catch((cause: unknown) => {
+      this.logger.error(`Collection failed for feed ${feedId}: ${cause instanceof Error ? cause.message : "unknown error"}`);
+    });
+  }
+
   /**
    * Creates the `job_feed` row synchronously (so the caller can respond
    * `202` with a `feedId` immediately) and kicks off the actual collection
@@ -69,9 +79,7 @@ export class FeedService {
     this.feedRepo.getEntityManager().persist(feed);
     await this.feedRepo.getEntityManager().flush();
 
-    void this.runCollection(feed.id).catch((cause: unknown) => {
-      this.logger.error(`Collection failed for feed ${feed.id}: ${cause instanceof Error ? cause.message : "unknown error"}`);
-    });
+    this.startCollection(feed.id);
 
     return feed;
   }
@@ -317,9 +325,7 @@ export class FeedService {
     this.feedRepo.getEntityManager().persist(latestFeed);
     await this.feedRepo.getEntityManager().flush();
 
-    void this.runCollection(latestFeed.id).catch((cause: unknown) => {
-      this.logger.error(`Refresh failed for feed ${latestFeed.id}: ${cause instanceof Error ? cause.message : "unknown error"}`);
-    });
+    this.startCollection(latestFeed.id);
 
     return { ok: true };
   }

@@ -1,11 +1,13 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { InjectRepository } from "@mikro-orm/nestjs";
 import type { EntityRepository } from "@mikro-orm/core";
+import { LockMode } from "@mikro-orm/core";
 import type { CriteriaOrigin, SearchCriteria } from "@jobcodi/contracts";
 import { CONTRACTS, JOB_MCP } from "../../shared/esm-modules.tokens";
 import type { ContractsModule, JobMcpModule } from "../../shared/esm-modules.types";
 import { DiscoverySession } from "../sessions/entities/discovery-session.entity";
 import { JobsService } from "../jobs/jobs.service";
+import { JobFeed } from "../feed/entities/job-feed.entity";
 import { FeedService } from "../feed/feed.service";
 import { parseOrThrow } from "../../common/utils/validate.util";
 import { SessionStateInvalidException } from "../../common/exceptions/domain.exception";
@@ -102,20 +104,40 @@ export class CriteriaService {
     return { dto: this.toDto(nextVersion), estimatedCount };
   }
 
-  /** `POST /sessions/:id/criteria/confirm` — marks the latest version confirmed and starts collection. */
+  /** `POST /sessions/:id/criteria/confirm` — atomically locks the session, creates one feed, then schedules collection. */
   async confirm(session: DiscoverySession): Promise<{ readonly feedId: string; readonly criteriaVersion: number }> {
-    assertSessionStatus(session, "criteria_ready", "조건이 확정 가능한 상태가 아닙니다.");
+    const result = await this.repo.getEntityManager().transactional(async (em) => {
+      const lockedSession = await em.findOne(DiscoverySession, { id: session.id }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+      if (lockedSession === null) {
+        throw new SessionStateInvalidException("세션을 찾을 수 없습니다.");
+      }
 
-    const latest = await this.getLatestEntityOrThrow(session.id);
-    latest.confirmedAt = new Date();
-    session.status = "collecting";
+      const feedRepo = em.getRepository(JobFeed);
+      if (lockedSession.status === "collecting") {
+        const existingFeed = await feedRepo.findOne({ session: lockedSession.id }, { orderBy: { createdAt: "desc" }, populate: ["criteria"] });
+        if (existingFeed !== null) {
+          return { feed: existingFeed, shouldStart: false };
+        }
+      }
 
-    const em = this.repo.getEntityManager();
-    em.persist(latest);
-    em.persist(session);
-    await em.flush();
+      assertSessionStatus(lockedSession, "criteria_ready", "조건이 확정 가능한 상태가 아닙니다.");
+      const latest = await em.findOne(SearchCriteriaVersion, { session: lockedSession.id }, { orderBy: { version: "desc" } });
+      if (latest === null) {
+        throw new SessionStateInvalidException("아직 조건이 생성되지 않았습니다.");
+      }
 
-    const feed = await this.feedService.beginCollection(session, latest);
-    return { feedId: feed.id, criteriaVersion: latest.version };
+      latest.confirmedAt = new Date();
+      lockedSession.status = "collecting";
+      const feed = new JobFeed();
+      feed.session = lockedSession;
+      feed.criteria = latest;
+      em.persist([latest, lockedSession, feed]);
+      return { feed, shouldStart: true };
+    });
+
+    if (result.shouldStart) {
+      this.feedService.startCollection(result.feed.id);
+    }
+    return { feedId: result.feed.id, criteriaVersion: result.feed.criteria.version };
   }
 }

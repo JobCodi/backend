@@ -3,9 +3,16 @@ import { CriteriaService } from "../criteria.service";
 import { DiscoverySession } from "../../sessions/entities/discovery-session.entity";
 import { SearchCriteriaVersion } from "../entities/search-criteria-version.entity";
 
-function makeRepo(existing: SearchCriteriaVersion | null) {
-  const em = { persist: jest.fn(), flush: jest.fn().mockResolvedValue(undefined) };
-  return { getEntityManager: () => em, findOne: jest.fn().mockResolvedValue(existing) };
+function makeRepo(existing: SearchCriteriaVersion | null, lockedSession: DiscoverySession | null = null) {
+  const feedRepo = { findOne: jest.fn().mockResolvedValue(null) };
+  const em = {
+    persist: jest.fn(),
+    flush: jest.fn().mockResolvedValue(undefined),
+    findOne: jest.fn().mockImplementation((entity: unknown) => (entity === DiscoverySession ? lockedSession : existing)),
+    getRepository: jest.fn().mockReturnValue(feedRepo),
+    transactional: jest.fn(async (callback: (transactionalEm: unknown) => unknown): Promise<unknown> => callback(em)),
+  };
+  return { getEntityManager: () => em, findOne: jest.fn().mockResolvedValue(existing), em, feedRepo };
 }
 
 function makeContracts() {
@@ -25,31 +32,47 @@ function makeSession(status: string): DiscoverySession {
 
 describe("CriteriaService.confirm", () => {
   it("rejects confirming a session that is not criteria_ready (409)", async () => {
+    const session = makeSession("interviewing");
     const version = Object.assign(new SearchCriteriaVersion(), { version: 1, payload: {}, sources: {} });
-    const repo = makeRepo(version);
+    const repo = makeRepo(version, session);
     const jobsService = { count: jest.fn() };
     const feedService = { beginCollection: jest.fn() };
     const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, jobsService as never, feedService as never);
 
-    const session = makeSession("interviewing");
     await expect(service.confirm(session)).rejects.toBeInstanceOf(SessionStateInvalidException);
     expect(feedService.beginCollection).not.toHaveBeenCalled();
   });
 
-  it("transitions interviewing→criteria_ready→collecting and starts the feed", async () => {
+  it("returns the active feed when confirmation is retried after collection starts", async () => {
+    const session = makeSession("collecting");
+    const repo = makeRepo(null, session);
+    const existingFeed = { id: "feed-existing", criteria: { version: 1 } };
+    repo.feedRepo.findOne.mockResolvedValue(existingFeed);
+    const feedService = { startCollection: jest.fn() };
+    const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, {} as never, feedService as never);
+
+    const result = await service.confirm(session);
+
+    expect(result).toEqual({ feedId: "feed-existing", criteriaVersion: 1 });
+    expect(feedService.startCollection).not.toHaveBeenCalled();
+  });
+
+  it("transitions criteria_ready→collecting, creates the feed in the lock transaction, then starts collection", async () => {
+    const session = makeSession("criteria_ready");
     const version = Object.assign(new SearchCriteriaVersion(), { version: 1, payload: {}, sources: {}, confirmedAt: null });
-    const repo = makeRepo(version);
+    const repo = makeRepo(version, session);
     const jobsService = { count: jest.fn() };
-    const feedService = { beginCollection: jest.fn().mockResolvedValue({ id: "feed-1" }) };
+    const feedService = { startCollection: jest.fn() };
     const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, jobsService as never, feedService as never);
 
-    const session = makeSession("criteria_ready");
     const result = await service.confirm(session);
 
     expect(session.status).toBe("collecting");
     expect(version.confirmedAt).not.toBeNull();
-    expect(feedService.beginCollection).toHaveBeenCalledWith(session, version);
-    expect(result).toEqual({ feedId: "feed-1", criteriaVersion: 1 });
+    expect(repo.em.transactional).toHaveBeenCalledTimes(1);
+    expect(repo.em.persist).toHaveBeenCalledTimes(1);
+    expect(feedService.startCollection).toHaveBeenCalledWith(result.feedId);
+    expect(result.criteriaVersion).toBe(1);
   });
 });
 
