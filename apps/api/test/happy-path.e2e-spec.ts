@@ -59,10 +59,10 @@ describe("Happy path (e2e)", () => {
 
     let lastResponse = created.body;
     const choiceValues = ["BACKEND", "Java/Spring", "STABLE", "NONE", "TECH_FIT"];
-    for (const choiceValue of choiceValues) {
+    for (const [turnOffset, choiceValue] of choiceValues.entries()) {
       const response = await request(server)
         .post(`/api/v1/sessions/${sessionId}/turns`)
-        .send({ choiceValue })
+        .send({ turnIndex: turnOffset + 1, choiceValue })
         .expect(200);
       lastResponse = response.body;
     }

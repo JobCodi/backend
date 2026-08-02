@@ -3,12 +3,27 @@ import { DiscoveryService } from "../discovery.service";
 import { DiscoverySession } from "../../sessions/entities/discovery-session.entity";
 import { DiscoveryTurn } from "../entities/discovery-turn.entity";
 
+let latestSession: DiscoverySession | null = null;
+
 function makeTurnRepo(pending: DiscoveryTurn | null, history: DiscoveryTurn[] = []) {
-  const em = { persist: jest.fn(), flush: jest.fn().mockResolvedValue(undefined) };
+  const rows = [pending, ...history].filter((row): row is DiscoveryTurn => row !== null);
+  const em = {
+    persist: jest.fn(),
+    flush: jest.fn().mockResolvedValue(undefined),
+    transactional: jest.fn(async (callback: (transactionalEm: unknown) => unknown): Promise<unknown> => callback(em)),
+    find: jest.fn().mockResolvedValue(history),
+    findOne: jest.fn().mockImplementation((entity: unknown, where: { readonly index?: number }) => {
+      if (entity === DiscoverySession) {
+        return Promise.resolve(latestSession);
+      }
+      return Promise.resolve(rows.find((row) => row.index === where.index) ?? null);
+    }),
+  };
   return {
     getEntityManager: () => em,
-    findOne: jest.fn().mockResolvedValue(pending),
+    findOne: jest.fn().mockImplementation(({ index }: { readonly index: number }) => Promise.resolve(rows.find((row) => row.index === index) ?? null)),
     find: jest.fn().mockResolvedValue(history),
+    em,
   };
 }
 
@@ -19,6 +34,7 @@ function makeSession(status: string, turnIndex: number): DiscoverySession {
   session.filledSlots = [];
   session.criteriaDraft = {};
   session.criteriaSources = {};
+  latestSession = session;
   return session;
 }
 
@@ -36,7 +52,7 @@ describe("DiscoveryService.submitAnswer — session state machine", () => {
     );
 
     const session = makeSession("criteria_ready", 5);
-    await expect(service.submitAnswer(session, { choiceValue: "BACKEND" })).rejects.toBeInstanceOf(SessionStateInvalidException);
+    await expect(service.submitAnswer(session, { turnIndex: 1, choiceValue: "BACKEND" })).rejects.toBeInstanceOf(SessionStateInvalidException);
   });
 
   it("rejects once the 5-turn budget is exhausted (422)", async () => {
@@ -52,7 +68,7 @@ describe("DiscoveryService.submitAnswer — session state machine", () => {
     );
 
     const session = makeSession("interviewing", 5);
-    await expect(service.submitAnswer(session, { choiceValue: "BACKEND" })).rejects.toBeInstanceOf(TurnBudgetExceededException);
+    await expect(service.submitAnswer(session, { turnIndex: 1, choiceValue: "BACKEND" })).rejects.toBeInstanceOf(TurnBudgetExceededException);
   });
 
   it("rejects a choice value not offered by the pending turn", async () => {
@@ -76,8 +92,51 @@ describe("DiscoveryService.submitAnswer — session state machine", () => {
     );
     const session = makeSession("interviewing", 0);
 
-    await expect(service.submitAnswer(session, { choiceValue: "UNLISTED" })).rejects.toBeInstanceOf(ValidationFailedException);
+    await expect(service.submitAnswer(session, { turnIndex: 1, choiceValue: "UNLISTED" })).rejects.toBeInstanceOf(ValidationFailedException);
     expect(pendingTurn.answer).toBeNull();
+  });
+
+  it("returns the persisted next turn without rerunning the agent when the same turn is retried", async () => {
+    const answeredTurn = Object.assign(new DiscoveryTurn(), {
+      index: 1,
+      slot: "role_detail",
+      question: "?",
+      choices: [{ value: "BACKEND", label: "백엔드" }],
+      answer: "백엔드",
+      criteriaPatch: { roles: ["BACKEND"] },
+    });
+    const nextTurn = Object.assign(new DiscoveryTurn(), {
+      index: 2,
+      slot: "skills",
+      question: "사용 기술을 알려주세요.",
+      choices: [],
+      answer: null,
+      criteriaPatch: {},
+    });
+    const turnRepo = makeTurnRepo(nextTurn, [answeredTurn]);
+    const lockedSession = makeSession("interviewing", 1);
+    const sessionRepo = { getEntityManager: () => turnRepo.em, findOne: jest.fn().mockResolvedValue(lockedSession) };
+    const agentModule = { createDiscoveryAgent: jest.fn() };
+    const service = new DiscoveryService(
+      turnRepo as never,
+      sessionRepo as never,
+      agentModule as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    const result = await service.submitAnswer(lockedSession, { turnIndex: 1, choiceValue: "BACKEND" });
+
+    expect(result).toEqual({
+      status: "interviewing",
+      turn: { index: 2, slot: "skills", question: "사용 기술을 알려주세요.", choices: [], allowsFreeText: true },
+      remainingTurns: 4,
+      fallback: false,
+    });
+    expect(agentModule.createDiscoveryAgent).not.toHaveBeenCalled();
+    expect(turnRepo.em.transactional).toHaveBeenCalledTimes(1);
   });
 
   it("advances turnIndex and persists a new turn row on a normal answer", async () => {
@@ -112,7 +171,7 @@ describe("DiscoveryService.submitAnswer — session state machine", () => {
     );
 
     const session = makeSession("interviewing", 0);
-    const result = await service.submitAnswer(session, { choiceValue: "BACKEND" });
+    const result = await service.submitAnswer(session, { turnIndex: 1, choiceValue: "BACKEND" });
 
     expect(result.status).toBe("interviewing");
     expect(session.turnIndex).toBe(1);
@@ -150,7 +209,7 @@ describe("DiscoveryService.submitAnswer — session state machine", () => {
     );
     const session = makeSession("interviewing", 4);
 
-    await expect(service.submitAnswer(session, { answer: "기술 적합도" })).rejects.toBeInstanceOf(SessionStateInvalidException);
+    await expect(service.submitAnswer(session, { turnIndex: 5, answer: "기술 적합도" })).rejects.toBeInstanceOf(SessionStateInvalidException);
     expect(session.turnIndex).toBe(4);
     expect(pendingTurn.answer).toBeNull();
     expect(turnRepo.getEntityManager().flush).not.toHaveBeenCalled();
@@ -207,7 +266,7 @@ describe("DiscoveryService.submitAnswer — session state machine", () => {
     );
 
     const session = makeSession("interviewing", 4);
-    const result = await service.submitAnswer(session, { answer: "기술 적합도" });
+    const result = await service.submitAnswer(session, { turnIndex: 5, answer: "기술 적합도" });
 
     expect(result.status).toBe("criteria_ready");
     expect(session.status).toBe("criteria_ready");

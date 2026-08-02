@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { InjectRepository } from "@mikro-orm/nestjs";
-import type { EntityRepository } from "@mikro-orm/core";
+import { LockMode } from "@mikro-orm/core";
+import type { EntityManager, EntityRepository } from "@mikro-orm/core";
 import type { CriteriaPatch } from "@jobcodi/contracts";
 import type { DiscoveryAgentInput, DiscoveryHistoryEntry, DiscoverySlot } from "@jobcodi/agent";
 import type { JobQueryPort } from "@jobcodi/job-mcp";
@@ -20,6 +21,7 @@ const MAX_TURNS = 5;
 
 const answerRequestSchema = z
   .object({
+    turnIndex: z.number().int().min(1).max(MAX_TURNS),
     answer: z.string().trim().min(1).max(500).nullish(),
     choiceValue: z.string().min(1).max(64).nullish(),
   })
@@ -58,8 +60,8 @@ export class DiscoveryService {
     return this.agentModule.createDiscoveryAgent({ jobQueryPort: this.jobQueryPort });
   }
 
-  private async history(session: DiscoverySession): Promise<DiscoveryHistoryEntry[]> {
-    const rows = await this.turnRepo.find({ session: session.id, answer: { $ne: null } }, { orderBy: { index: "asc" } });
+  private async history(session: DiscoverySession, em: EntityManager): Promise<DiscoveryHistoryEntry[]> {
+    const rows = await em.find(DiscoveryTurn, { session: session.id, answer: { $ne: null } }, { orderBy: { index: "asc" } });
     return rows.map((row) => ({
       index: row.index,
       slot: row.slot as DiscoverySlot,
@@ -99,15 +101,62 @@ export class DiscoveryService {
     return { turn: outcome.turn, remainingTurns: MAX_TURNS - session.turnIndex, fallback: outcome.fallback };
   }
 
+  private async replaySubmittedTurn(session: DiscoverySession, turnIndex: number, em: EntityManager): Promise<SubmitTurnResult & { readonly fallback: false }> {
+    const answeredTurn = await em.findOne(DiscoveryTurn, { session: session.id, index: turnIndex });
+    if (answeredTurn?.answer === null || answeredTurn === null) {
+      throw new SessionStateInvalidException("재전송할 완료 턴을 찾을 수 없습니다.");
+    }
+    if (session.status !== "interviewing") {
+      throw new SessionStateInvalidException("완료된 대화 결과는 세션 조회로 확인해주세요.");
+    }
+
+    const nextTurn = await em.findOne(DiscoveryTurn, { session: session.id, index: turnIndex + 1 });
+    if (nextTurn === null) {
+      throw new SessionStateInvalidException("재전송할 다음 턴을 찾을 수 없습니다.");
+    }
+    const choices = nextTurn.choices as readonly unknown[];
+    return {
+      status: "interviewing",
+      turn: {
+        index: nextTurn.index,
+        slot: nextTurn.slot,
+        question: nextTurn.question,
+        choices,
+        allowsFreeText: choices.length === 0,
+      },
+      remainingTurns: Math.max(0, MAX_TURNS - turnIndex),
+      fallback: false,
+    };
+  }
+
   async submitAnswer(session: DiscoverySession, rawAnswer: unknown): Promise<SubmitTurnResult & { readonly fallback: boolean }> {
+    const answerBody = parseOrThrow(answerRequestSchema, rawAnswer);
+    return this.turnRepo.getEntityManager().transactional(async (em) => {
+      const lockedSession = await em.findOne(DiscoverySession, { id: session.id }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+      if (lockedSession === null) {
+        throw new SessionStateInvalidException("세션을 찾을 수 없습니다.");
+      }
+      return this.submitAnswerWithinTransaction(lockedSession, answerBody, em);
+    });
+  }
+
+  private async submitAnswerWithinTransaction(
+    session: DiscoverySession,
+    answerBody: z.infer<typeof answerRequestSchema>,
+    em: EntityManager,
+  ): Promise<SubmitTurnResult & { readonly fallback: boolean }> {
     assertSessionStatus(session, "interviewing", "현재 상태에서는 답변을 제출할 수 없습니다.");
     if (session.turnIndex >= MAX_TURNS) {
       throw new TurnBudgetExceededException();
     }
-
-    const answerBody = parseOrThrow(answerRequestSchema, rawAnswer);
+    if (answerBody.turnIndex <= session.turnIndex) {
+      return this.replaySubmittedTurn(session, answerBody.turnIndex, em);
+    }
+    if (answerBody.turnIndex !== session.turnIndex + 1) {
+      throw new SessionStateInvalidException("현재 질문의 turnIndex와 일치하지 않습니다.");
+    }
     const pendingIndex = session.turnIndex + 1;
-    const pendingTurn = await this.turnRepo.findOne({ session: session.id, index: pendingIndex });
+    const pendingTurn = await em.findOne(DiscoveryTurn, { session: session.id, index: pendingIndex });
     if (pendingTurn === null) {
       throw new SessionStateInvalidException("진행 중인 턴을 찾을 수 없습니다.");
     }
@@ -121,7 +170,7 @@ export class DiscoveryService {
     }
     const text = answerBody.answer ?? matchedChoice?.label ?? choiceValue ?? "";
 
-    const historyEntries = await this.history(session);
+    const historyEntries = await this.history(session, em);
 
     const input: DiscoveryAgentInput = {
       goalInput: session.goalInput as DiscoveryAgentInput["goalInput"],
@@ -140,8 +189,6 @@ export class DiscoveryService {
     }
 
     pendingTurn.answer = text;
-
-    const em = this.turnRepo.getEntityManager();
 
     if (outcome.kind === "turn") {
       pendingTurn.criteriaPatch = diffPatch(input.criteriaDraft, outcome.criteriaDraft);

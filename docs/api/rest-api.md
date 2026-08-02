@@ -114,10 +114,10 @@ base URL: `/api/v1`
 **Request**
 
 ```json
-{ "answer": "Java랑 Spring 공부하고 있어요", "choiceValue": null }
+{ "turnIndex": 2, "answer": "Java랑 Spring 공부하고 있어요", "choiceValue": null }
 ```
 
-`choiceValue`가 있으면 선택지를 고른 것, `answer`만 있으면 자유 입력이다. 둘 다 없으면 400.
+`turnIndex`는 화면에 표시된 질문의 `turn.index`를 그대로 보내야 한다. 서버는 같은 `turnIndex`가 재전송되면 LLM을 다시 실행하지 않고 저장된 다음 질문을 반환한다. `choiceValue`가 있으면 선택지를 고른 것, `answer`만 있으면 자유 입력이다. 둘 다 없거나 `turnIndex`가 현재 질문과 맞지 않으면 400/409.
 
 **200 — 대화 계속**
 
