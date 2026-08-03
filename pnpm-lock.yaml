@@ -49,11 +49,11 @@ importers:
         specifier: ^6.1.3
         version: 6.1.3(@nestjs/common@11.1.28(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.1.28)
       '@theorvane/type-chain':
-        specifier: ^0.1.1
-        version: 0.1.1(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(@theorvane/type-mcp@0.2.2(@cfworker/json-schema@4.1.1)(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(hono@4.12.33))(langchain@1.5.4(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(openai@6.49.0(zod@4.4.3)))
+        specifier: ^0.2.0
+        version: 0.2.0(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(@theorvane/type-mcp@0.3.0(@cfworker/json-schema@4.1.1)(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(hono@4.12.34))(langchain@1.5.4(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(openai@6.49.0(zod@4.4.3)))
       '@theorvane/type-mcp':
-        specifier: ^0.2.2
-        version: 0.2.2(@cfworker/json-schema@4.1.1)(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(hono@4.12.33)
+        specifier: ^0.3.0
+        version: 0.3.0(@cfworker/json-schema@4.1.1)(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(hono@4.12.34)
       langchain:
         specifier: ^1.5.4
         version: 1.5.4(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(openai@6.49.0(zod@4.4.3))
@@ -1031,12 +1031,12 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
-  '@theorvane/type-chain@0.1.1':
-    resolution: {integrity: sha512-iZEG9ky9SkjbrwcL1U7xC29Kdl6XDu70cLvpLznTzrJS8OMHLu/ICXj50kh/KIcMJ3v5UMQ9BZfDXT3cE36JIQ==}
+  '@theorvane/type-chain@0.2.0':
+    resolution: {integrity: sha512-qFgBazVxE+wmxKiIXRADplEnA5qR3V54HVrhmUNaqdn20AZgOUit49CWx24MMaa7PXneuCReS7DaqbGtUCbZHw==}
     engines: {node: '>=20'}
     peerDependencies:
       '@langchain/core': ^1.2.3
-      '@theorvane/type-mcp': ^0.2.0
+      '@theorvane/type-mcp': ^0.3.0
       langchain: ^1.5.4
     peerDependenciesMeta:
       '@langchain/core':
@@ -1046,8 +1046,8 @@ packages:
       langchain:
         optional: true
 
-  '@theorvane/type-mcp@0.2.2':
-    resolution: {integrity: sha512-Oj7ZNnJsC0SWdXrCiUNMfd3HYLtBkm7rNyL5xSsvVkUvowoTT+f+5ojl6Lq0DMLeKuMMRwFIMimwdzT35MWI2w==}
+  '@theorvane/type-mcp@0.3.0':
+    resolution: {integrity: sha512-xeBq/vM6KgEmgp+i/Pb0xf/C9hIZwwZjZBbKynxqiccr1VRXHiRCB7GAFfwmAmG8bhKTaSdTDhrP6oEwPzUb7Q==}
     engines: {node: '>=20'}
     peerDependencies:
       '@langchain/core': ^1.2.3
@@ -2105,8 +2105,8 @@ packages:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
 
-  hono@4.12.33:
-    resolution: {integrity: sha512-+SwvkaiJtxsiPjhy9LivY/1m7UsNqCJetM1BrZl9A5DkQhlbHQDU730mMiDPWjnoCYOM8Chf3WrCJw27kNTPFQ==}
+  hono@4.12.34:
+    resolution: {integrity: sha512-GqXJqY/xJkJmuloTrnV1ZEXG3fqte+VjkUqoRNZXcrUidiUOP4fMSIHHY4tsqZBK++kVyWmt/AAfSUuy57/eSA==}
     engines: {node: '>=16.9.0'}
 
   html-escaper@2.0.2:
@@ -3873,9 +3873,9 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@hono/node-server@2.0.12(hono@4.12.33)':
+  '@hono/node-server@2.0.12(hono@4.12.34)':
     dependencies:
-      hono: 4.12.33
+      hono: 4.12.34
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -4295,7 +4295,7 @@ snapshots:
 
   '@modelcontextprotocol/sdk@1.30.0(@cfworker/json-schema@4.1.1)(zod@4.4.3)':
     dependencies:
-      '@hono/node-server': 2.0.12(hono@4.12.33)
+      '@hono/node-server': 2.0.12(hono@4.12.34)
       ajv: 8.20.0
       ajv-formats: 3.0.1(ajv@8.20.0)
       content-type: 1.0.5
@@ -4305,7 +4305,7 @@ snapshots:
       eventsource-parser: 3.1.0
       express: 5.2.1
       express-rate-limit: 8.6.1(express@5.2.1)
-      hono: 4.12.33
+      hono: 4.12.34
       jose: 6.2.7
       json-schema-typed: 8.0.2
       pkce-challenge: 5.0.1
@@ -4527,15 +4527,15 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@theorvane/type-chain@0.1.1(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(@theorvane/type-mcp@0.2.2(@cfworker/json-schema@4.1.1)(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(hono@4.12.33))(langchain@1.5.4(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(openai@6.49.0(zod@4.4.3)))':
+  '@theorvane/type-chain@0.2.0(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(@theorvane/type-mcp@0.3.0(@cfworker/json-schema@4.1.1)(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(hono@4.12.34))(langchain@1.5.4(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(openai@6.49.0(zod@4.4.3)))':
     optionalDependencies:
       '@langchain/core': 1.2.4(openai@6.49.0(zod@4.4.3))
-      '@theorvane/type-mcp': 0.2.2(@cfworker/json-schema@4.1.1)(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(hono@4.12.33)
+      '@theorvane/type-mcp': 0.3.0(@cfworker/json-schema@4.1.1)(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(hono@4.12.34)
       langchain: 1.5.4(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(openai@6.49.0(zod@4.4.3))
 
-  '@theorvane/type-mcp@0.2.2(@cfworker/json-schema@4.1.1)(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(hono@4.12.33)':
+  '@theorvane/type-mcp@0.3.0(@cfworker/json-schema@4.1.1)(@langchain/core@1.2.4(openai@6.49.0(zod@4.4.3)))(hono@4.12.34)':
     dependencies:
-      '@hono/node-server': 2.0.12(hono@4.12.33)
+      '@hono/node-server': 2.0.12(hono@4.12.34)
       '@modelcontextprotocol/sdk': 1.30.0(@cfworker/json-schema@4.1.1)(zod@4.4.3)
       zod: 4.4.3
     optionalDependencies:
@@ -5666,7 +5666,7 @@ snapshots:
     dependencies:
       function-bind: 1.1.2
 
-  hono@4.12.33: {}
+  hono@4.12.34: {}
 
   html-escaper@2.0.2: {}
 
