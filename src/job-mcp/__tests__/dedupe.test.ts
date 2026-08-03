@@ -71,7 +71,7 @@ describe("groupByDedupeKey", () => {
 
     expect(groups).toHaveLength(1);
     expect(groups[0]?.representative.sourceId).toBe("saramin");
-    expect(groups[0]?.duplicateSourceIds.sort()).toEqual(["greenhouse", "html-crawl"]);
+    expect([...(groups[0]?.duplicateSourceIds ?? [])].sort()).toEqual(["greenhouse", "html-crawl"]);
   });
 
   it("breaks ties within the same source kind by most recent postedAt", () => {

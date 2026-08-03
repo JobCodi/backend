@@ -1,6 +1,7 @@
+import { createRequire } from "node:module";
+import type { StructuredToolInterface } from "@langchain/core/tools";
 import { createAgent } from "langchain";
-import { toLangChainTools } from "@theorvane/type-chain/langchain";
-import { createTypeMcpLangChainTools } from "@theorvane/type-chain/typemcp";
+import { toLangChainTools } from "@theorvane/type-chain/legacy";
 import { criteriaFromGoalInput, mergeCriteriaPatch, searchCriteriaSchema } from "../contracts/index.js";
 import { JobMcpServer, type JobQueryPort } from "../job-mcp/index.js";
 import { runFallbackTurn } from "./fallback.js";
@@ -8,6 +9,14 @@ import { hasCredentials, loadChatModel, resolveLlmConfigFromEnv } from "./llm-pr
 import { buildSystemPrompt } from "./prompts.js";
 import { createDiscoveryToolState, DiscoveryTools } from "./tools.js";
 import { DISCOVERY_SLOTS, type DiscoveryAgentInput, type DiscoveryAgentOutcome } from "./types.js";
+
+const cjsRequire = createRequire(__filename);
+const { createLangChainTools } = cjsRequire("@theorvane/type-mcp/langchain") as {
+  readonly createLangChainTools: (
+    serverClass: new (...args: readonly unknown[]) => object,
+    options: { readonly resolver: { readonly resolve: () => object } },
+  ) => Promise<readonly StructuredToolInterface[]>;
+};
 
 export interface DiscoveryAgentDeps {
   readonly jobQueryPort: JobQueryPort;
@@ -69,9 +78,9 @@ async function runLlmTurn(input: DiscoveryAgentInput, deps: DiscoveryAgentDeps):
   const model = await loadChatModel(config);
 
   const state = createDiscoveryToolState();
-  const ownTools = toLangChainTools(new DiscoveryTools(state));
+  const ownTools = (await toLangChainTools(new DiscoveryTools(state))) as readonly StructuredToolInterface[];
 
-  const mcpTools = await createTypeMcpLangChainTools(JobMcpServer, {
+  const mcpTools = await createLangChainTools(JobMcpServer, {
     resolver: { resolve: () => new JobMcpServer(deps.jobQueryPort) },
   });
   // conversation-design.md §5: only count_jobs/list_taxonomy are exposed to

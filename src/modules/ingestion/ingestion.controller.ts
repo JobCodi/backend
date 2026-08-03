@@ -3,8 +3,8 @@ import { ConfigService } from "@nestjs/config";
 import { Inject } from "@nestjs/common";
 import type { EnvConfig } from "../../config/env.schema";
 import { AdminUnauthorizedException } from "../../common/exceptions/domain.exception";
-import { CONTRACTS } from "../../shared/esm-modules.tokens";
-import type { ContractsModule } from "../../shared/esm-modules.types";
+import { CONTRACTS } from "../../shared/application-modules.tokens";
+import type { ContractsModule } from "../../shared/application-modules.types";
 import { parseOrThrow } from "../../common/utils/validate.util";
 import { IngestionService } from "./ingestion.service";
 

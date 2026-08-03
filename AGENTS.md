@@ -25,23 +25,13 @@
 
 ## 이 레포에서 가장 자주 틀리는 것
 
-### 1. 데코레이터 모드를 섞는 것
+### 1. legacy CJS decorator를 섞지 않는 것
 
-`src` NestJS 영역은 레거시 데코레이터, `src/esm/job-mcp`와 `src/esm/agent`는 표준 Stage 3 데코레이터다. 한 tsconfig에서 공존할 수 없다.
+이 앱은 `experimentalDecorators: true` 단일 tsconfig로 컴파일한다. TypeMCP와 TypeChain은 반드시 `/legacy` entrypoint를 사용한다.
 
-- NestJS 데코레이터(`@Injectable`, `@Module`, `@Controller`)를 `src/esm/*`에 쓰지 않는다.
-- `@McpTool`, `@Tool`, `@Agent`를 NestJS 모듈에 쓰지 않는다.
-- 새 tsconfig를 만들 때 `experimentalDecorators`를 어느 쪽에 맞출지 먼저 확인한다.
-
-### 2. ESM 패키지를 CJS 앱에서 정적 임포트하는 것
-
-`src/esm/agent`와 `src/esm/job-mcp`는 ESM 전용이고 NestJS 앱은 CJS다.
-
-```ts
-import type { X } from "@jobcodi/agent";              // ✅ 타입은 정적으로
-const { createX } = await importInternalEsm("agent");   // ✅ 동적 loader
-import { createX } from "@jobcodi/agent";             // ❌ 런타임에 터진다
-```
+- NestJS decorator와 `@McpTool`, `@Tool`, `@Agent`는 모두 legacy 호출 규약이다.
+- Stage 3 decorator 전용 API를 root `src`에 도입하지 않는다.
+- TypeMCP 보조 CJS export를 불러와야 하면 `createRequire()`를 사용한다.
 
 ### 3. `@McpServer` 생성자에 구체 타입을 쓰는 것
 
@@ -61,8 +51,8 @@ LangChain이나 MCP를 구현할 때는 다음 두 라이브러리를 쓴다. �
 
 | 용도 | 패키지 | 진입점 |
 | --- | --- | --- |
-| MCP 서버 선언 | `@theorvane/type-mcp` | `.`, `./http`, `./langchain` |
-| LangChain 툴·에이전트 | `@theorvane/type-chain` | `.`, `./langchain`, `./agent`, `./typemcp` |
+| MCP 서버 선언 | `@theorvane/type-mcp` | `./legacy`, `./http`, `./langchain` |
+| LangChain 툴·에이전트 | `@theorvane/type-chain` | `./legacy` |
 
 두 라이브러리 모두 **런타임 정책을 제공하지 않는다.** 인가, 승인, 재시도, 타임아웃, 감사, 영속화, 마스킹은 전부 애플리케이션 책임이다. 라이브러리가 알아서 해줄 거라고 가정하지 않는다.
 

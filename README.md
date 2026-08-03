@@ -37,15 +37,16 @@
 ```text
 backend/
 ├── src/
-│   ├── esm/           contracts · TypeMCP · TypeChain · ESM/표준 decorators
-│   └── ...            NestJS API · CJS/레거시 decorators
-├── tsconfig.esm.json  ESM 앱 영역 컴파일러 옵션
+│   ├── contracts/      zod contracts
+│   ├── job-mcp/        TypeMCP legacy CJS 모듈
+│   ├── agent/          TypeChain legacy CJS 모듈
+│   └── modules/        NestJS HTTP API
 └── docs/
 ```
 
-### 왜 나눠져 있는가
+### 단일 CJS 앱
 
-NestJS는 레거시 데코레이터(`experimentalDecorators: true`)를, TypeChain/TypeMCP는 표준 Stage 3 데코레이터를 요구한다. `experimentalDecorators`는 tsconfig 단위 플래그라 한 컴파일 유닛에서 공존할 수 없다. 따라서 단일 앱의 `src/esm` 영역만 `tsconfig.esm.json`으로 컴파일하고, NestJS가 **빌드된 JS**를 `await import()`로 소비한다. 별도 패키지·workspace는 없다. 상세와 실측 검증 결과는 [아키텍처 개요 §1](docs/architecture/overview.md#1-왜-내부-esm-영역을-분리하는가).
+NestJS와 TypeMCP/TypeChain 모두 legacy decorator entrypoint를 사용한다. `tsconfig.json` 하나가 `experimentalDecorators: true`와 CommonJS runtime을 적용하며, 별도 ESM 컴파일·dynamic import·package manifest·workspace는 없다. 상세는 [아키텍처 개요](docs/architecture/overview.md)를 참고한다.
 
 의존 방향은 단방향이다: `contracts → job-mcp → agent → api`.
 
@@ -78,10 +79,10 @@ pnpm dev
 
 | 명령 | 설명 |
 | --- | --- |
-| `pnpm build` | 전 워크스페이스 빌드 (의존 순서) |
-| `pnpm typecheck` | 전 워크스페이스 타입 체크 |
-| `pnpm lint` | 전 워크스페이스 lint |
-| `pnpm test` | 전 워크스페이스 테스트 |
+| `pnpm build` | 단일 NestJS 앱 빌드 |
+| `pnpm typecheck` | 단일 tsconfig 타입 검사 |
+| `pnpm lint` | 앱 소스 lint |
+| `pnpm test` | Vitest·Jest 테스트 |
 | `pnpm dev` | API 개발 서버 |
 
 ## 환경 변수

@@ -72,8 +72,8 @@ export interface SourceAdapter {
 }
 
 /**
- * Read-side port that `src/esm/job-mcp`'s MCP server calls against.
- * `src/esm/job-mcp` never imports MikroORM — root `src` implements this
+ * Read-side port that `src/job-mcp`'s MCP server calls against.
+ * `src/job-mcp` never imports MikroORM — root `src` implements this
  * port over Postgres and injects it through TypeMCP's `InstanceResolver`
  * (overview.md §3.2).
  */

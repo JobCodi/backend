@@ -1,6 +1,6 @@
 import { Controller, Get, Header, Inject } from "@nestjs/common";
-import { CONTRACTS } from "../../shared/esm-modules.tokens";
-import type { ContractsModule } from "../../shared/esm-modules.types";
+import { CONTRACTS } from "../../shared/application-modules.tokens";
+import type { ContractsModule } from "../../shared/application-modules.types";
 
 /** rest-api.md §7 — static taxonomy for building form choices. */
 @Controller("taxonomy")

@@ -4,14 +4,14 @@ export default defineConfig({
   esbuild: {
     tsconfigRaw: {
       compilerOptions: {
-        experimentalDecorators: false,
+        experimentalDecorators: true,
         target: "es2022",
         useDefineForClassFields: true,
       },
     },
   },
   test: {
-    include: ["src/esm/**/*.test.ts", "src/esm/**/__tests__/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "src/**/__tests__/**/*.test.ts"],
     environment: "node",
   },
 });

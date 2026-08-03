@@ -1,9 +1,0 @@
-{
-  "extends": "./tsconfig.internal.json",
-  "compilerOptions": {
-    "outDir": "./dist/esm",
-    "rootDir": "./src/esm"
-  },
-  "include": ["src/esm/**/*.ts"],
-  "exclude": ["src/esm/**/*.test.ts", "src/esm/**/__tests__/**"]
-}
