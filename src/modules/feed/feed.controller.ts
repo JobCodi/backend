@@ -2,8 +2,8 @@ import { Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from "@nest
 import { InjectRepository } from "@mikro-orm/nestjs";
 import type { EntityRepository } from "@mikro-orm/core";
 import { Inject } from "@nestjs/common";
-import { CONTRACTS } from "../../shared/esm-modules.tokens";
-import type { ContractsModule } from "../../shared/esm-modules.types";
+import { CONTRACTS } from "../../shared/application-modules.tokens";
+import type { ContractsModule } from "../../shared/application-modules.types";
 import { parseOrThrow } from "../../common/utils/validate.util";
 import { DiscoverySession } from "../sessions/entities/discovery-session.entity";
 import { SessionNotFoundException, RateLimitedException, JobNotFoundException } from "../../common/exceptions/domain.exception";

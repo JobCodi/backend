@@ -1,4 +1,4 @@
-import { Tool } from "@theorvane/type-chain";
+import { Tool } from "@theorvane/type-chain/legacy";
 import { z } from "zod";
 import { criteriaPatchSchema, searchCriteriaSchema, type CriteriaPatch, type SearchCriteria } from "../contracts/index.js";
 import { DISCOVERY_SLOTS, type DiscoverySlot, type TurnChoice } from "./types.js";
@@ -7,7 +7,7 @@ import { DISCOVERY_SLOTS, type DiscoverySlot, type TurnChoice } from "./types.js
  * TypeChain `@Tool()` declarations for the real-LLM discovery agent.
  *
  * `record_answer` / `commit_criteria` are exactly the two tools
- * conversation-design.md §5 assigns to `src/esm/agent`. `ask_question` is
+ * conversation-design.md §5 assigns to `src/agent`. `ask_question` is
  * an addition beyond the doc: the doc doesn't specify how the agent hands
  * back *structured* next-question data (question text + choice chips) that
  * the REST contract (`rest-api.md`) requires, so this tool gives the model

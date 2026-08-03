@@ -21,7 +21,7 @@ body:
       label: 작업 범위
       description: 변경할 API, 내부 모듈, 문서, 마이그레이션을 목록으로 적으세요.
       placeholder: |
-        - `src/esm/contracts/`의 응답 계약 변경
+        - `src/contracts/`의 응답 계약 변경
         - root `src/`의 Service·Controller 갱신
         - REST 문서과 테스트 갱신
     validations:

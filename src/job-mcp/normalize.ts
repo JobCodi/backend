@@ -20,7 +20,7 @@ import {
  *
  * ingestion.md §6 describes per-source mapping tables living under
  * `src/modules/ingestion/mappings`. This pass keeps adapter implementations
- * in `src/esm/job-mcp` (see final report deviation notes), so role/family
+ * in `src/job-mcp` (see final report deviation notes), so role/family
  * mapping here is alias-based against the shared taxonomy rather than a hand-maintained per-source table. Unmapped
  * categories fall back to `jobFamily: null` per data-model.md §5 — "추측해서
  * 억지 매핑하지 않는다" (never force-guess a mapping).

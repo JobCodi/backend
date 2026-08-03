@@ -1,4 +1,4 @@
-import { McpServer, McpTool } from "@theorvane/type-mcp";
+import { McpServer, McpTool } from "@theorvane/type-mcp/legacy";
 import { z } from "zod";
 import {
   criteriaQuerySchema,
@@ -22,7 +22,7 @@ const getJobInput = z.object({ id: z.string().uuid() });
 /**
  * TypeMCP server declaration exposing JobCodi's read-only job query surface.
  *
- * `src/esm/job-mcp` never knows about MikroORM/Postgres — the constructor
+ * `src/job-mcp` never knows about MikroORM/Postgres — the constructor
  * takes `unknown` and narrows with `isJobQueryPort`, per Rules.md §1.3
  * (TypeMCP's `McpServerConstructor` type requires this). root `src` supplies
  * the real `JobQueryPort` implementation through an `InstanceResolver`
@@ -32,7 +32,7 @@ const getJobInput = z.object({ id: z.string().uuid() });
  * transport (`GET/POST /mcp`, opt-in) but conversation-design.md §5
  * explicitly excludes them from the in-process LangChain tool set handed to
  * the discovery agent — only `count_jobs`/`list_taxonomy` are wired into
- * `src/esm/agent`.
+ * `src/agent`.
  */
 @McpServer({ name: "jobcodi_jobs", version: "0.1.0" })
 export class JobMcpServer {

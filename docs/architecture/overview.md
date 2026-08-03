@@ -1,18 +1,14 @@
 # 아키텍처 개요
 
-## 1. 왜 내부 ESM 모듈로 분리하는가
+## 1. 단일 legacy CJS 앱
 
-NestJS는 **레거시 데코레이터**(`experimentalDecorators: true` + `emitDecoratorMetadata`)를 요구한다. TypeChain/TypeMCP는 **표준 Stage 3 데코레이터**(`experimentalDecorators: false`)를 요구한다. `experimentalDecorators`는 tsconfig 단위 플래그라 한 컴파일 유닛에서 공존할 수 없다.
+NestJS와 TypeMCP/TypeChain은 모두 legacy decorator 호출 규약을 사용한다. backend는 `experimentalDecorators: true`인 단일 `tsconfig.json`으로 CommonJS를 빌드하며, 별도 ESM 컴파일·dynamic import·runtime package metadata가 없다.
 
-따라서 backend는 workspace·별도 package manifest가 없는 단일 NestJS 앱이며, `src/esm`만 하나의 `tsconfig.esm.json`으로 컴파일한다. NestJS 영역은 **빌드된 ESM JS**를 동적으로 임포트한다. 데코레이터는 모듈 평가 시점에 이미 적용된 상태라 런타임 충돌이 없다.
-
-이 구조는 실측으로 검증했다:
+빌드된 CJS 산출물에서 다음을 검증한다:
 
 ```text
-표준 데코레이터 ESM 패키지  →  legacy 데코레이터 CJS NestJS 앱에서 동적 import()
-  getMcpServerDefinition()  →  { name: 'jobcodi_jobs', tools: ['count_jobs'] }  ✓
-  getToolDefinitions()      →  ['commit_criteria']                              ✓
-  메서드 직접 호출           →  정상 동작                                         ✓
+getMcpServerDefinition(JobMcpServer) → count_jobs, list_taxonomy, search_jobs, get_job
+getToolDefinitions(new DiscoveryTools(...)) → record_answer, ask_question, commit_criteria
 ```
 
 ## 2. 단일 레포 구성
@@ -20,30 +16,29 @@ NestJS는 **레거시 데코레이터**(`experimentalDecorators: true` + `emitDe
 ```text
 backend/
 ├── src/
-│   ├── esm/                표준 데코레이터 ESM 앱 영역
-│   │   ├── contracts/      zod 스키마·타입 정본
-│   │   ├── job-mcp/        TypeMCP 서버
-│   │   └── agent/          TypeChain 에이전트
-│   └── modules/            NestJS API · legacy decorators · CJS
-├── tsconfig.esm.json       ESM 영역 단일 컴파일 설정
+│   ├── contracts/          zod 스키마·타입 정본
+│   ├── job-mcp/            TypeMCP legacy CJS 서버
+│   ├── agent/              TypeChain legacy CJS 에이전트
+│   └── modules/            NestJS API
+├── tsconfig.json           단일 CJS 컴파일 설정
 ├── package.json            단일 앱 의존성·명령
 └── pnpm-lock.yaml
 ```
 
 | 내부 모듈 | 책임 | 의존 |
 | --- | --- | --- |
-| `src/esm/contracts` | zod 스키마와 타입 정본. taxonomy, `GoalInput`, `SearchCriteria`, `JobPosting` DTO | zod |
-| `src/esm/job-mcp` | `@McpServer`/`@McpTool` 선언, `JobQueryPort` 포트, stdio·HTTP 호스트 | contracts, @theorvane/type-mcp |
-| `src/esm/agent` | `@Agent`/`@Tool` 대화 에이전트, 모델 프로바이더 스위칭 | contracts, job-mcp, @theorvane/type-chain, langchain |
-| `src/modules` | HTTP API, MikroORM 영속화, 수집 어댑터, 스코어링, 오케스트레이션 | src/esm 전부 |
+| `src/contracts` | zod 스키마와 타입 정본. taxonomy, `GoalInput`, `SearchCriteria`, `JobPosting` DTO | zod |
+| `src/job-mcp` | `@McpServer`/`@McpTool` 선언, `JobQueryPort` 포트, stdio·HTTP 호스트 | contracts, @theorvane/type-mcp |
+| `src/agent` | `@Agent`/`@Tool` 대화 에이전트, 모델 프로바이더 스위칭 | contracts, job-mcp, @theorvane/type-chain, langchain |
+| `src/modules` | HTTP API, MikroORM 영속화, 수집 어댑터, 스코어링, 오케스트레이션 | src 전부 |
 
 **의존 방향은 단방향이다.** `contracts → job-mcp → agent → src`. 역방향 임포트는 금지한다.
 
-## 3. 런타임 경계
+## 3. 런타임 구성
 
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
-│ root NestJS app  (NestJS, CJS)                                         │
+│ root NestJS app · TypeMCP · TypeChain (CJS, legacy decorators)   │
 │                                                                 │
 │  Controllers ── Services ── MikroORM ── PostgreSQL              │
 │                    │                                            │
@@ -56,19 +51,17 @@ backend/
 │                    ├── JobQueryAdapter ─────┐  implements       │
 │                    │                        │  JobQueryPort     │
 │                    └── DiscoveryService     │                   │
-│                            │                │                   │
-│              await import()│                │                   │
 └────────────────────────────┼────────────────┼───────────────────┘
                              ↓                ↓
 ┌────────────────────────────────────────────────────────────────┐
-│ src/esm/agent (ESM, 표준 데코레이터)                             │
+│ src/agent · src/job-mcp (CJS, legacy decorators)                │
 │   @Agent DiscoveryAgent                                        │
 │     @Tool record_answer                                        │
 │     @Tool commit_criteria                                      │
 │         │                                                      │
-│         │ createTypeMcpLangChainTools()                        │
+│         │ createLangChainTools()                                │
 │         ↓                                                      │
-│ src/esm/job-mcp (ESM, 표준 데코레이터)                           │
+│ src/job-mcp (CJS, legacy decorators)                            │
 │   @McpServer JobMcpServer                                      │
 │     @McpTool count_jobs / list_taxonomy / search_jobs / get_job│
 │         └── JobQueryPort (resolver로 주입)                      │
@@ -83,15 +76,15 @@ backend/
 
 `JobMcpServer`는 하나의 선언으로 두 소비자를 만족시킨다.
 
-1. **In-process** — `@theorvane/type-chain/typemcp`의 `createTypeMcpLangChainTools()`가 이 서버를 LangChain 툴로 변환한다. MCP 전송 계층을 열지 않고 같은 Node 프로세스 안에서 직접 호출한다. 대화 에이전트가 이 경로를 쓴다.
+1. **In-process** — `@theorvane/type-mcp/langchain`의 `createTypeMcpLangChainTools()`가 이 서버를 LangChain 툴로 변환한다. MCP 전송 계층을 열지 않고 같은 Node 프로세스 안에서 직접 호출한다. 대화 에이전트가 이 경로를 쓴다.
 2. **Out-of-process** — `@theorvane/type-mcp/http`의 `createMcpHandler()`로 Streamable HTTP 엔드포인트를 연다. Claude Desktop 같은 외부 MCP 클라이언트가 JobCodi의 공고 검색을 툴로 쓸 수 있다. 기본 비활성(`MCP_HTTP_ENABLED=false`).
 
 ### 3.2 JobQueryPort — 의존 역전 지점
 
-`src/esm/job-mcp`는 DB를 모른다. `JobQueryPort` 인터페이스만 정의하고, 구현은 NestJS 영역이 MikroORM으로 제공한다. TypeMCP의 `InstanceResolver`가 이 주입 지점이다.
+`src/job-mcp`는 DB를 모른다. `JobQueryPort` 인터페이스만 정의하고, 구현은 NestJS 영역이 MikroORM으로 제공한다. TypeMCP의 `InstanceResolver`가 이 주입 지점이다.
 
 ```ts
-// src/esm/job-mcp — 포트만 정의
+// src/job-mcp — 포트만 정의
 export interface JobQueryPort {
   count(query: CriteriaQuery): Promise<number>;
   search(query: CriteriaQuery, page: PageRequest): Promise<JobSearchResult>;
@@ -100,7 +93,7 @@ export interface JobQueryPort {
 }
 
 // root NestJS app — 구현 주입
-const tools = await createTypeMcpLangChainTools(JobMcpServer, {
+const tools = await createLangChainTools(JobMcpServer, {
   resolver: { resolve: () => new JobMcpServer(this.jobQueryAdapter) },
 });
 ```
@@ -121,27 +114,9 @@ export class JobMcpServer {
 }
 ```
 
-### 3.3 내부 ESM 모듈을 CJS NestJS에서 소비하는 규칙
+### 3.3 CJS package export 사용 규칙
 
-`src/esm/agent`와 `src/esm/job-mcp`는 ESM 전용이다(`@theorvane/type-chain`이 ESM 전용이라 그렇다). NestJS 영역은 CJS다.
-
-| 대상 | 방법 |
-| --- | --- |
-| 타입 | root `tsconfig.json` alias를 통한 `import type { ... } from "@jobcodi/agent"` — 컴파일 시 소거되므로 안전 |
-| 런타임 값 | `importInternalEsm("agent")` — async provider 팩토리 안에서 |
-
-NestJS async provider가 이 경계에 정확히 맞는다.
-
-```ts
-{
-  provide: DISCOVERY_AGENT_FACTORY,
-  inject: [JobQueryAdapter, ConfigService],
-  useFactory: async (port: JobQueryAdapter, config: ConfigService) => {
-    const { createDiscoveryAgent } = await importInternalEsm("agent");
-    return createDiscoveryAgent({ port, model: config.get("ai") });
-  },
-}
-```
+`src/agent`와 `src/job-mcp`는 root CJS 앱에 정적으로 포함된다. decorator는 각각 `@theorvane/type-chain/legacy`, `@theorvane/type-mcp/legacy`에서 가져온다. TypeMCP의 `./http`와 `./langchain` 보조 export는 Node `createRequire()`를 통해 공식 CJS export를 로드한다.
 
 ## 4. 요청 흐름
 

@@ -1,37 +1,30 @@
+import { createRequire } from "node:module";
 import type { INestApplication } from "@nestjs/common";
 import type { Request as ExpressRequest, Response as ExpressResponse } from "express";
-import { importEsm, importInternalEsm } from "./shared/dynamic-import.util";
-import type { JobMcpModule } from "./shared/esm-modules.types";
+import { JobMcpServer, type JobQueryPort } from "./job-mcp/index.js";
 import { JOB_QUERY_PORT } from "./modules/jobs/jobs.tokens";
-import type { JobQueryPort } from "@jobcodi/job-mcp";
 
-/**
- * Mounts `GET/POST /mcp` (rest-api.md §9) only when `MCP_HTTP_ENABLED=true`.
- * Best-effort: `@theorvane/type-mcp/http`'s `createMcpHandler` speaks the
- * Fetch API (`Request` → `Promise<Response>`), so this bridges Express's
- * req/res to it. This path has no external MCP client to verify against in
- * this environment — see the final report.
- */
+type McpServer = { readonly connect: (transport: unknown) => Promise<void> };
+type FetchHandler = (request: Request) => Promise<Response>;
+
+const cjsRequire = createRequire(__filename);
+const { createMcpHandler } = cjsRequire("@theorvane/type-mcp/http") as {
+  readonly createMcpHandler: (createServer: () => Promise<McpServer>) => FetchHandler;
+};
+const { createMcpServer } = cjsRequire("@theorvane/type-mcp/legacy") as {
+  readonly createMcpServer: (
+    serverClass: new (...args: readonly unknown[]) => object,
+    resolver: { readonly resolve: () => object },
+  ) => Promise<McpServer>;
+};
+
+/** Mounts the opt-in Streamable HTTP MCP endpoint. */
 export async function mountMcpIfEnabled(app: INestApplication): Promise<void> {
-  const enabled = process.env["MCP_HTTP_ENABLED"] === "true";
-  if (!enabled) {
-    return;
-  }
-
-  const jobMcp = await importInternalEsm<JobMcpModule>("job-mcp");
-  const typeMcpHttp = await importEsm<{
-    createMcpHandler: (
-      createServer: () => Promise<{ connect: (transport: unknown) => Promise<void> }>,
-    ) => (request: Request) => Promise<Response>;
-  }>("@theorvane/type-mcp/http");
-  const typeMcp = await importEsm<{
-    createMcpServer: (serverClass: unknown, resolver: unknown) => Promise<{ connect: (transport: unknown) => Promise<void> }>;
-  }>("@theorvane/type-mcp");
+  if (process.env["MCP_HTTP_ENABLED"] !== "true") return;
 
   const jobQueryPort = app.get<JobQueryPort>(JOB_QUERY_PORT);
-
-  const handler = typeMcpHttp.createMcpHandler(() =>
-    typeMcp.createMcpServer(jobMcp.JobMcpServer, { resolve: () => new jobMcp.JobMcpServer(jobQueryPort) }),
+  const handler = createMcpHandler(() =>
+    createMcpServer(JobMcpServer, { resolve: () => new JobMcpServer(jobQueryPort) }),
   );
 
   const expressApp = app.getHttpAdapter().getInstance();
@@ -40,31 +33,19 @@ export async function mountMcpIfEnabled(app: INestApplication): Promise<void> {
   });
 }
 
-async function bridgeToFetchHandler(
-  req: ExpressRequest,
-  res: ExpressResponse,
-  handler: (request: Request) => Promise<Response>,
-): Promise<void> {
+async function bridgeToFetchHandler(req: ExpressRequest, res: ExpressResponse, handler: FetchHandler): Promise<void> {
   const url = `${req.protocol}://${req.get("host") ?? "localhost"}${req.originalUrl}`;
   const headers = new Headers();
   for (const [key, value] of Object.entries(req.headers)) {
-    if (typeof value === "string") {
-      headers.set(key, value);
-    } else if (Array.isArray(value)) {
-      headers.set(key, value.join(", "));
-    }
+    if (typeof value === "string") headers.set(key, value);
+    else if (Array.isArray(value)) headers.set(key, value.join(", "));
   }
-
-  const hasBody = req.method !== "GET" && req.method !== "HEAD";
-  const request = new Request(url, {
+  const response = await handler(new Request(url, {
     method: req.method,
     headers,
-    body: hasBody ? JSON.stringify(req.body) : undefined,
-  });
-
-  const response = await handler(request);
+    body: req.method !== "GET" && req.method !== "HEAD" ? JSON.stringify(req.body) : undefined,
+  }));
   res.status(response.status);
   response.headers.forEach((value, key) => res.setHeader(key, value));
-  const text = await response.text();
-  res.send(text);
+  res.send(await response.text());
 }

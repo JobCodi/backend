@@ -3,7 +3,7 @@
 ## 경계 확인
 
 - 의존 방향 `contracts → job-mcp → agent → src`를 지킨다.
-- NestJS `src`는 CJS·레거시 데코레이터, `src/esm/job-mcp`와 `src/esm/agent`는 ESM·Stage 3 데코레이터다. ESM 런타임 값은 NestJS 영역에서 `importInternalEsm()`으로 불러온다.
+- NestJS, TypeMCP, TypeChain은 모두 legacy CJS decorator entrypoint를 사용한다. 외부 라이브러리 보조 CJS export는 `createRequire()`로 불러온다.
 - TypeMCP 생성자 입력은 `unknown`으로 받고 타입 가드로 검증한다.
 
 ## 수집 안전성

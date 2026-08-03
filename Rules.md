@@ -4,27 +4,25 @@
 
 ## 1. 단일 레포 구조
 
-단일 NestJS 앱 안에서 `src/esm` 영역만 데코레이터 모드로 분리한다. 별도 package manifest·workspace·독립 앱은 두지 않는다.
+단일 NestJS CJS 앱이다. `contracts`, `job-mcp`, `agent`, `modules` 모두 root `src` 아래에 있으며 별도 package manifest·workspace·독립 앱·ESM 컴파일러 설정은 두지 않는다.
 
 ```text
 backend/
 ├── package.json                  # 단일 앱 root
-├── tsconfig.json                 # NestJS(CJS) 컴파일러 옵션
-├── tsconfig.esm.json             # src/esm ESM 공통 옵션
+├── tsconfig.json                 # 단일 CJS·legacy decorator 컴파일러 설정
 └── src/
-    ├── esm/
-    │   ├── contracts/            # zod contracts
-    │   ├── job-mcp/              # TypeMCP ESM 모듈
-    │   └── agent/                # TypeChain ESM 모듈
-    └── modules/                  # NestJS HTTP API
+    ├── contracts/                 # zod contracts
+    ├── job-mcp/                   # TypeMCP legacy CJS 모듈
+    ├── agent/                     # TypeChain legacy CJS 모듈
+    └── modules/                   # NestJS HTTP API
 ```
 
 | 앱 모듈 | 데코레이터 | 모듈 | 책임 |
 | --- | --- | --- | --- |
-| `contracts` | 없음 | ESM | zod 스키마와 타입 정본 |
-| `job-mcp` | 표준 (Stage 3) | ESM | TypeMCP 서버 선언, `JobQueryPort` |
-| `agent` | 표준 (Stage 3) | ESM | TypeChain 에이전트, 모델 프로바이더 |
-| `src` | 레거시 (`experimentalDecorators`) | CJS | NestJS HTTP, MikroORM, 수집, 스코어링 |
+| `contracts` | 없음 | CJS | zod 스키마와 타입 정본 |
+| `job-mcp` | legacy (`@theorvane/type-mcp/legacy`) | CJS | TypeMCP 서버 선언, `JobQueryPort` |
+| `agent` | legacy (`@theorvane/type-chain/legacy`) | CJS | TypeChain 에이전트, 모델 프로바이더 |
+| `modules` | legacy NestJS | CJS | NestJS HTTP, MikroORM, 수집, 스코어링 |
 
 ### 1.1 의존 방향
 
@@ -34,27 +32,14 @@ contracts → job-mcp → agent → src
 
 **역방향 임포트는 금지한다.** `contracts`가 `src`를 알아서는 안 되고, `job-mcp`가 MikroORM을 알아서는 안 된다. DB 접근이 필요하면 포트 인터페이스를 선언하고 `src`가 구현을 주입한다.
 
-### 1.2 데코레이터 경계 규칙
+### 1.2 legacy decorator 규칙
 
-`experimentalDecorators`는 tsconfig 단위 플래그다. 한 컴파일 유닛에서 레거시와 표준 데코레이터를 섞을 수 없다.
+`tsconfig.json` 하나가 `experimentalDecorators: true`로 전체 앱을 컴파일한다.
 
-- **표준 데코레이터 패키지**(`job-mcp`, `agent`)에 NestJS 데코레이터(`@Injectable`, `@Module` 등)를 쓰지 않는다.
-- **NestJS 앱**(`src`)에 `@McpTool`, `@Tool`, `@Agent`를 쓰지 않는다.
-- `src`에서 내부 ESM 모듈의 **런타임 값**을 쓸 때는 `importInternalEsm()`을 쓴다. 최상단 `import`는 타입 전용(`import type`)만 허용한다.
-
-```ts
-// ✅ src에서 타입은 정적으로
-import type { DiscoveryAgentHandle } from "@jobcodi/agent";
-
-// ✅ 런타임 값은 async provider 안에서 내부 ESM loader로
-useFactory: async () => {
-  const { createDiscoveryAgent } = await importInternalEsm("agent");
-  return createDiscoveryAgent(/* ... */);
-}
-
-// ❌ CJS에서 ESM 전용 패키지를 정적 임포트
-import { createDiscoveryAgent } from "@jobcodi/agent";
-```
+- TypeMCP 선언은 `@theorvane/type-mcp/legacy`에서, TypeChain 선언은 `@theorvane/type-chain/legacy`에서 가져온다.
+- NestJS, TypeMCP, TypeChain decorator는 모두 legacy 호출 규약을 사용한다.
+- 내부 앱 모듈의 타입과 런타임 값은 root `src`에서 정적으로 import한다.
+- TypeMCP의 ESM-only 보조 entrypoint가 필요하면 Node `createRequire()`로 해당 패키지의 공식 CJS export를 로드한다.
 
 ### 1.3 TypeMCP 생성자 규약
 

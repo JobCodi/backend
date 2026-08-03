@@ -1,8 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { CriteriaQuery, JobPosting, PageRequest, TaxonomyEntry, TaxonomyKind } from "@jobcodi/contracts";
 import type { JobQueryPort, JobSearchResult } from "@jobcodi/job-mcp";
-import { CONTRACTS } from "../../shared/esm-modules.tokens";
-import type { ContractsModule } from "../../shared/esm-modules.types";
+import { CONTRACTS } from "../../shared/application-modules.tokens";
+import type { ContractsModule } from "../../shared/application-modules.types";
 import { JobsService } from "./jobs.service";
 
 /**
