@@ -1,22 +1,9 @@
-import { createRequire } from "node:module";
 import type { INestApplication } from "@nestjs/common";
 import type { Request as ExpressRequest, Response as ExpressResponse } from "express";
+import { createMcpHandler, type McpHandler } from "@theorvane/type-mcp/http";
+import { createMcpServer } from "@theorvane/type-mcp/legacy";
 import { JobMcpServer, type JobQueryPort } from "./job-mcp/index.js";
 import { JOB_QUERY_PORT } from "./modules/jobs/jobs.tokens";
-
-type McpServer = { readonly connect: (transport: unknown) => Promise<void> };
-type FetchHandler = (request: Request) => Promise<Response>;
-
-const cjsRequire = createRequire(__filename);
-const { createMcpHandler } = cjsRequire("@theorvane/type-mcp/http") as {
-  readonly createMcpHandler: (createServer: () => Promise<McpServer>) => FetchHandler;
-};
-const { createMcpServer } = cjsRequire("@theorvane/type-mcp/legacy") as {
-  readonly createMcpServer: (
-    serverClass: new (...args: readonly unknown[]) => object,
-    resolver: { readonly resolve: () => object },
-  ) => Promise<McpServer>;
-};
 
 /** Mounts the opt-in Streamable HTTP MCP endpoint. */
 export async function mountMcpIfEnabled(app: INestApplication): Promise<void> {
@@ -33,7 +20,7 @@ export async function mountMcpIfEnabled(app: INestApplication): Promise<void> {
   });
 }
 
-async function bridgeToFetchHandler(req: ExpressRequest, res: ExpressResponse, handler: FetchHandler): Promise<void> {
+async function bridgeToFetchHandler(req: ExpressRequest, res: ExpressResponse, handler: McpHandler): Promise<void> {
   const url = `${req.protocol}://${req.get("host") ?? "localhost"}${req.originalUrl}`;
   const headers = new Headers();
   for (const [key, value] of Object.entries(req.headers)) {
