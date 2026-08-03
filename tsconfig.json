@@ -11,9 +11,9 @@
     "outDir": "./dist",
     "baseUrl": "./",
     "paths": {
-      "@jobcodi/contracts": ["dist/internal/contracts/src/index.d.ts"],
-      "@jobcodi/job-mcp": ["dist/internal/job-mcp/src/index.d.ts"],
-      "@jobcodi/agent": ["dist/internal/agent/src/index.d.ts"]
+      "@jobcodi/contracts": ["dist/esm/contracts/index.d.ts"],
+      "@jobcodi/job-mcp": ["dist/esm/job-mcp/index.d.ts"],
+      "@jobcodi/agent": ["dist/esm/agent/index.d.ts"]
     },
     "incremental": true,
     "strict": true,
@@ -25,5 +25,5 @@
     "types": ["node", "jest"]
   },
   "include": ["src/**/*.ts", "test/**/*.ts"],
-  "exclude": ["node_modules", "dist"]
+  "exclude": ["node_modules", "dist", "src/esm"]
 }

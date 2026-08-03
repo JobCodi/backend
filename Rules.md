@@ -4,21 +4,22 @@
 
 ## 1. 단일 레포 구조
 
-단일 NestJS 레포 안에서 내부 모듈은 데코레이터 모드로 분리한다.
+단일 NestJS 앱 안에서 `src/esm` 영역만 데코레이터 모드로 분리한다. 별도 package manifest·workspace·독립 앱은 두지 않는다.
 
 ```text
 backend/
 ├── package.json                  # 단일 앱 root
 ├── tsconfig.json                 # NestJS(CJS) 컴파일러 옵션
-├── tsconfig.internal.json        # internal ESM 공통 옵션
-├── src/                          # NestJS HTTP API
-└── internal/
-    ├── contracts/                # zod contracts
-    ├── job-mcp/                  # TypeMCP ESM 모듈
-    └── agent/                    # TypeChain ESM 모듈
+├── tsconfig.esm.json             # src/esm ESM 공통 옵션
+└── src/
+    ├── esm/
+    │   ├── contracts/            # zod contracts
+    │   ├── job-mcp/              # TypeMCP ESM 모듈
+    │   └── agent/                # TypeChain ESM 모듈
+    └── modules/                  # NestJS HTTP API
 ```
 
-| 패키지 | 데코레이터 | 모듈 | 책임 |
+| 앱 모듈 | 데코레이터 | 모듈 | 책임 |
 | --- | --- | --- | --- |
 | `contracts` | 없음 | ESM | zod 스키마와 타입 정본 |
 | `job-mcp` | 표준 (Stage 3) | ESM | TypeMCP 서버 선언, `JobQueryPort` |

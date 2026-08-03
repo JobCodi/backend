@@ -1,6 +1,6 @@
 # 대화 설계 — 5턴 Discovery Interview
 
-이 문서는 `internal/agent`의 TypeChain 에이전트가 따르는 대화 규칙을 정의한다. 프롬프트 문자열의 정본은 `internal/agent/src/prompts.ts`이고, 이 문서는 그 설계 근거다.
+이 문서는 `src/esm/agent`의 TypeChain 에이전트가 따르는 대화 규칙을 정의한다. 프롬프트 문자열의 정본은 `src/esm/agent/prompts.ts`이고, 이 문서는 그 설계 근거다.
 
 ## 1. 대화의 목표
 
@@ -85,14 +85,14 @@ turn 5 ─┴─ 하드 리밋
 
 TypeChain `@Tool()`로 선언되는 것과, TypeMCP 서버에서 in-process로 합성되는 것이 나뉜다.
 
-### TypeChain 자체 툴 (`internal/agent`)
+### TypeChain 자체 툴 (`src/esm/agent`)
 
 | 툴 | 입력 | 역할 |
 | --- | --- | --- |
 | `record_answer` | `{ slot, patch }` | 이번 턴 답변에서 추출한 조건 조각을 기록 |
 | `commit_criteria` | `{ criteria, rationale }` | 조건 확정. 이후 턴 진행 중단 |
 
-### TypeMCP 합성 툴 (`internal/job-mcp`)
+### TypeMCP 합성 툴 (`src/esm/job-mcp`)
 
 | 툴 | 입력 | 역할 |
 | --- | --- | --- |
@@ -120,7 +120,7 @@ TypeChain `@Tool()`로 선언되는 것과, TypeMCP 서버에서 in-process로 �
 
 ## 7. 시스템 프롬프트 원칙
 
-`internal/agent/src/prompts.ts`가 정본. 프롬프트에 반드시 포함되는 규칙:
+`src/esm/agent/prompts.ts`가 정본. 프롬프트에 반드시 포함되는 규칙:
 
 1. **한 턴에 질문은 하나.** 여러 개를 묶어 묻지 않는다.
 2. **선택지를 항상 함께 제시한다.** 자유 입력만 요구하지 않는다.
