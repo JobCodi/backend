@@ -210,7 +210,7 @@ interface MatchReason {
 
 ## 5. Taxonomy
 
-직군·역할은 코드 테이블이 아니라 **정적 상수**로 관리한다 (`internal/contracts/src/taxonomy.ts`). 마이그레이션 없이 배포로 바뀌고, LLM 프롬프트에 그대로 주입되기 때문이다.
+직군·역할은 코드 테이블이 아니라 **정적 상수**로 관리한다 (`src/esm/contracts/taxonomy.ts`). 마이그레이션 없이 배포로 바뀌고, LLM 프롬프트에 그대로 주입되기 때문이다.
 
 ```text
 JobFamily            Roles

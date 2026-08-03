@@ -36,17 +36,16 @@
 
 ```text
 backend/
-├── src/              NestJS · legacy decorators · CJS
-├── internal/
-│   ├── contracts/     zod 스키마·타입 정본 · ESM
-│   ├── job-mcp/       TypeMCP 서버 · 표준 decorators · ESM
-│   └── agent/         TypeChain 에이전트 · 표준 decorators · ESM
+├── src/
+│   ├── esm/           contracts · TypeMCP · TypeChain · ESM/표준 decorators
+│   └── ...            NestJS API · CJS/레거시 decorators
+├── tsconfig.esm.json  ESM 앱 영역 컴파일러 옵션
 └── docs/
 ```
 
 ### 왜 나눠져 있는가
 
-NestJS는 레거시 데코레이터(`experimentalDecorators: true`)를, TypeChain/TypeMCP는 표준 Stage 3 데코레이터를 요구한다. `experimentalDecorators`는 tsconfig 단위 플래그라 한 컴파일 유닛에서 공존할 수 없다. 패키지를 나누고 NestJS가 **빌드된 JS**를 `await import()`로 소비한다. 상세와 실측 검증 결과는 [아키텍처 개요 §1](docs/architecture/overview.md#1-왜-모노레포인가).
+NestJS는 레거시 데코레이터(`experimentalDecorators: true`)를, TypeChain/TypeMCP는 표준 Stage 3 데코레이터를 요구한다. `experimentalDecorators`는 tsconfig 단위 플래그라 한 컴파일 유닛에서 공존할 수 없다. 따라서 단일 앱의 `src/esm` 영역만 `tsconfig.esm.json`으로 컴파일하고, NestJS가 **빌드된 JS**를 `await import()`로 소비한다. 별도 패키지·workspace는 없다. 상세와 실측 검증 결과는 [아키텍처 개요 §1](docs/architecture/overview.md#1-왜-내부-esm-영역을-분리하는가).
 
 의존 방향은 단방향이다: `contracts → job-mcp → agent → api`.
 

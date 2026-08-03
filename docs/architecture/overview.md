@@ -4,7 +4,7 @@
 
 NestJS는 **레거시 데코레이터**(`experimentalDecorators: true` + `emitDecoratorMetadata`)를 요구한다. TypeChain/TypeMCP는 **표준 Stage 3 데코레이터**(`experimentalDecorators: false`)를 요구한다. `experimentalDecorators`는 tsconfig 단위 플래그라 한 컴파일 유닛에서 공존할 수 없다.
 
-따라서 backend는 workspace 없는 단일 NestJS 레포이며, `internal/*`만 별도 tsconfig로 컴파일한다. root NestJS 앱은 **빌드된 내부 ESM JS**를 동적으로 임포트한다. 데코레이터는 모듈 평가 시점에 이미 적용된 상태라 런타임 충돌이 없다.
+따라서 backend는 workspace·별도 package manifest가 없는 단일 NestJS 앱이며, `src/esm`만 하나의 `tsconfig.esm.json`으로 컴파일한다. NestJS 영역은 **빌드된 ESM JS**를 동적으로 임포트한다. 데코레이터는 모듈 평가 시점에 이미 적용된 상태라 런타임 충돌이 없다.
 
 이 구조는 실측으로 검증했다:
 
@@ -19,21 +19,23 @@ NestJS는 **레거시 데코레이터**(`experimentalDecorators: true` + `emitDe
 
 ```text
 backend/
-├── src/                    NestJS API · legacy decorators · CJS
-├── internal/
-│   ├── contracts/          zod 스키마·타입 정본 · ESM
-│   ├── job-mcp/            TypeMCP 서버 · 표준 decorators · ESM
-│   └── agent/              TypeChain 에이전트 · 표준 decorators · ESM
+├── src/
+│   ├── esm/                표준 데코레이터 ESM 앱 영역
+│   │   ├── contracts/      zod 스키마·타입 정본
+│   │   ├── job-mcp/        TypeMCP 서버
+│   │   └── agent/          TypeChain 에이전트
+│   └── modules/            NestJS API · legacy decorators · CJS
+├── tsconfig.esm.json       ESM 영역 단일 컴파일 설정
 ├── package.json            단일 앱 의존성·명령
 └── pnpm-lock.yaml
 ```
 
 | 내부 모듈 | 책임 | 의존 |
 | --- | --- | --- |
-| `internal/contracts` | zod 스키마와 타입 정본. taxonomy, `GoalInput`, `SearchCriteria`, `JobPosting` DTO | zod |
-| `internal/job-mcp` | `@McpServer`/`@McpTool` 선언, `JobQueryPort` 포트, stdio·HTTP 호스트 | contracts, @theorvane/type-mcp |
-| `internal/agent` | `@Agent`/`@Tool` 대화 에이전트, 모델 프로바이더 스위칭 | contracts, job-mcp, @theorvane/type-chain, langchain |
-| `src` | HTTP API, MikroORM 영속화, 수집 어댑터, 스코어링, 오케스트레이션 | internal 전부 |
+| `src/esm/contracts` | zod 스키마와 타입 정본. taxonomy, `GoalInput`, `SearchCriteria`, `JobPosting` DTO | zod |
+| `src/esm/job-mcp` | `@McpServer`/`@McpTool` 선언, `JobQueryPort` 포트, stdio·HTTP 호스트 | contracts, @theorvane/type-mcp |
+| `src/esm/agent` | `@Agent`/`@Tool` 대화 에이전트, 모델 프로바이더 스위칭 | contracts, job-mcp, @theorvane/type-chain, langchain |
+| `src/modules` | HTTP API, MikroORM 영속화, 수집 어댑터, 스코어링, 오케스트레이션 | src/esm 전부 |
 
 **의존 방향은 단방향이다.** `contracts → job-mcp → agent → src`. 역방향 임포트는 금지한다.
 
@@ -59,14 +61,14 @@ backend/
 └────────────────────────────┼────────────────┼───────────────────┘
                              ↓                ↓
 ┌────────────────────────────────────────────────────────────────┐
-│ internal/agent (ESM, 표준 데코레이터)                            │
+│ src/esm/agent (ESM, 표준 데코레이터)                             │
 │   @Agent DiscoveryAgent                                        │
 │     @Tool record_answer                                        │
 │     @Tool commit_criteria                                      │
 │         │                                                      │
 │         │ createTypeMcpLangChainTools()                        │
 │         ↓                                                      │
-│ internal/job-mcp (ESM, 표준 데코레이터)                          │
+│ src/esm/job-mcp (ESM, 표준 데코레이터)                           │
 │   @McpServer JobMcpServer                                      │
 │     @McpTool count_jobs / list_taxonomy / search_jobs / get_job│
 │         └── JobQueryPort (resolver로 주입)                      │
@@ -86,10 +88,10 @@ backend/
 
 ### 3.2 JobQueryPort — 의존 역전 지점
 
-`internal/job-mcp`는 DB를 모른다. `JobQueryPort` 인터페이스만 정의하고, 구현은 `root NestJS app`가 MikroORM으로 제공한다. TypeMCP의 `InstanceResolver`가 이 주입 지점이다.
+`src/esm/job-mcp`는 DB를 모른다. `JobQueryPort` 인터페이스만 정의하고, 구현은 NestJS 영역이 MikroORM으로 제공한다. TypeMCP의 `InstanceResolver`가 이 주입 지점이다.
 
 ```ts
-// internal/job-mcp — 포트만 정의
+// src/esm/job-mcp — 포트만 정의
 export interface JobQueryPort {
   count(query: CriteriaQuery): Promise<number>;
   search(query: CriteriaQuery, page: PageRequest): Promise<JobSearchResult>;
@@ -121,7 +123,7 @@ export class JobMcpServer {
 
 ### 3.3 내부 ESM 모듈을 CJS NestJS에서 소비하는 규칙
 
-`internal/agent`와 `internal/job-mcp`는 ESM 전용이다(`@theorvane/type-chain`이 ESM 전용이라 그렇다). root NestJS 앱은 CJS다.
+`src/esm/agent`와 `src/esm/job-mcp`는 ESM 전용이다(`@theorvane/type-chain`이 ESM 전용이라 그렇다). NestJS 영역은 CJS다.
 
 | 대상 | 방법 |
 | --- | --- |

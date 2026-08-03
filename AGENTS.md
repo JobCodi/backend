@@ -27,19 +27,19 @@
 
 ### 1. 데코레이터 모드를 섞는 것
 
-`root NestJS app`는 레거시 데코레이터, `internal/job-mcp`와 `internal/agent`는 표준 Stage 3 데코레이터다. 한 tsconfig에서 공존할 수 없다.
+`src` NestJS 영역은 레거시 데코레이터, `src/esm/job-mcp`와 `src/esm/agent`는 표준 Stage 3 데코레이터다. 한 tsconfig에서 공존할 수 없다.
 
-- NestJS 데코레이터(`@Injectable`, `@Module`, `@Controller`)를 `internal/*`에 쓰지 않는다.
-- `@McpTool`, `@Tool`, `@Agent`를 `root NestJS app`에 쓰지 않는다.
+- NestJS 데코레이터(`@Injectable`, `@Module`, `@Controller`)를 `src/esm/*`에 쓰지 않는다.
+- `@McpTool`, `@Tool`, `@Agent`를 NestJS 모듈에 쓰지 않는다.
 - 새 tsconfig를 만들 때 `experimentalDecorators`를 어느 쪽에 맞출지 먼저 확인한다.
 
 ### 2. ESM 패키지를 CJS 앱에서 정적 임포트하는 것
 
-`@jobcodi/agent`와 `@jobcodi/job-mcp`는 ESM 전용이고 `root NestJS app`는 CJS다.
+`src/esm/agent`와 `src/esm/job-mcp`는 ESM 전용이고 NestJS 앱은 CJS다.
 
 ```ts
 import type { X } from "@jobcodi/agent";              // ✅ 타입은 정적으로
-const { createX } = await import("@jobcodi/agent");   // ✅ 값은 동적으로
+const { createX } = await importInternalEsm("agent");   // ✅ 동적 loader
 import { createX } from "@jobcodi/agent";             // ❌ 런타임에 터진다
 ```
 
