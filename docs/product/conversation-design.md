@@ -1,6 +1,6 @@
 # 대화 설계 — 5턴 Discovery Interview
 
-이 문서는 `packages/agent`의 TypeChain 에이전트가 따르는 대화 규칙을 정의한다. 프롬프트 문자열의 정본은 `packages/agent/src/prompts.ts`이고, 이 문서는 그 설계 근거다.
+이 문서는 `internal/agent`의 TypeChain 에이전트가 따르는 대화 규칙을 정의한다. 프롬프트 문자열의 정본은 `internal/agent/src/prompts.ts`이고, 이 문서는 그 설계 근거다.
 
 ## 1. 대화의 목표
 
@@ -79,20 +79,20 @@ turn 5 ─┴─ 하드 리밋
 강제 종료: turn 5 완료  →  빈 슬롯을 기본값으로 채우고 commit_criteria 강제 호출
 ```
 
-**턴 예산은 서버가 강제한다.** 에이전트 프롬프트에만 맡기지 않는다. `apps/api`의 `DiscoveryService`가 `turnIndex >= 5`이면 에이전트에 `mustCommit: true`를 전달하고, 그래도 `commit_criteria`를 호출하지 않으면 서버가 마지막 `criteriaPatch` 누적본으로 직접 확정한다.
+**턴 예산은 서버가 강제한다.** 에이전트 프롬프트에만 맡기지 않는다. `root NestJS app`의 `DiscoveryService`가 `turnIndex >= 5`이면 에이전트에 `mustCommit: true`를 전달하고, 그래도 `commit_criteria`를 호출하지 않으면 서버가 마지막 `criteriaPatch` 누적본으로 직접 확정한다.
 
 ## 5. 에이전트가 쓸 수 있는 툴
 
 TypeChain `@Tool()`로 선언되는 것과, TypeMCP 서버에서 in-process로 합성되는 것이 나뉜다.
 
-### TypeChain 자체 툴 (`packages/agent`)
+### TypeChain 자체 툴 (`internal/agent`)
 
 | 툴 | 입력 | 역할 |
 | --- | --- | --- |
 | `record_answer` | `{ slot, patch }` | 이번 턴 답변에서 추출한 조건 조각을 기록 |
 | `commit_criteria` | `{ criteria, rationale }` | 조건 확정. 이후 턴 진행 중단 |
 
-### TypeMCP 합성 툴 (`packages/job-mcp`)
+### TypeMCP 합성 툴 (`internal/job-mcp`)
 
 | 툴 | 입력 | 역할 |
 | --- | --- | --- |
@@ -120,7 +120,7 @@ TypeChain `@Tool()`로 선언되는 것과, TypeMCP 서버에서 in-process로 �
 
 ## 7. 시스템 프롬프트 원칙
 
-`packages/agent/src/prompts.ts`가 정본. 프롬프트에 반드시 포함되는 규칙:
+`internal/agent/src/prompts.ts`가 정본. 프롬프트에 반드시 포함되는 규칙:
 
 1. **한 턴에 질문은 하나.** 여러 개를 묶어 묻지 않는다.
 2. **선택지를 항상 함께 제시한다.** 자유 입력만 요구하지 않는다.

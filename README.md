@@ -1,6 +1,6 @@
 # JobCodi Backend
 
-**JobCodi** 백엔드 모노레포. 취준생이 목표를 입력하면 AI가 대화로 검색 조건을 정교화하고, 서버가 여러 채용 소스에서 공고를 수집해 모아준다.
+**JobCodi** 단일 NestJS 백엔드 레포. 취준생이 목표를 입력하면 AI가 대화로 검색 조건을 정교화하고, 서버가 여러 채용 소스에서 공고를 수집해 모아준다.
 
 > 2026-07-31 전면 개편. 이전 방향(이력서 분석 + 직무 진단 리포트)은 폐기되었다. 배경은 [PRD §8](docs/product/prd.md#8-개편-배경).
 
@@ -18,7 +18,7 @@
 | --- | --- |
 | [PRD](docs/product/prd.md) | 제품 정의, 사용자 여정, MVP 범위, 성공 지표 |
 | [대화 설계](docs/product/conversation-design.md) | 5턴 슬롯, 프롬프트 원칙, 환각 방지 |
-| [아키텍처 개요](docs/architecture/overview.md) | 모노레포 구조, 런타임 경계, 요청 흐름 |
+| [아키텍처 개요](docs/architecture/overview.md) | 단일 레포 구조, 런타임 경계, 요청 흐름 |
 | [수집 파이프라인](docs/architecture/ingestion.md) | SourceAdapter, 크롤러 가드, 정규화, 스코어링 |
 | [데이터 모델](docs/architecture/data-model.md) | ERD, 엔티티, 값 객체, taxonomy |
 | [REST API](docs/api/rest-api.md) | 엔드포인트 명세 |
@@ -32,16 +32,15 @@
 - LangChain JS, Anthropic / OpenAI (env로 전환)
 - Vitest (패키지), Jest (NestJS 앱)
 
-## 모노레포 구조
+## 단일 레포 구조
 
 ```text
 backend/
-├── apps/
-│   └── api/          @jobcodi/api        NestJS · legacy decorators · CJS
-├── packages/
-│   ├── contracts/    @jobcodi/contracts  zod 스키마·타입 정본 · ESM
-│   ├── job-mcp/      @jobcodi/job-mcp    TypeMCP 서버 · 표준 decorators · ESM
-│   └── agent/        @jobcodi/agent      TypeChain 에이전트 · 표준 decorators · ESM
+├── src/              NestJS · legacy decorators · CJS
+├── internal/
+│   ├── contracts/     zod 스키마·타입 정본 · ESM
+│   ├── job-mcp/       TypeMCP 서버 · 표준 decorators · ESM
+│   └── agent/         TypeChain 에이전트 · 표준 decorators · ESM
 └── docs/
 ```
 
@@ -72,8 +71,8 @@ pnpm build
 ## 마이그레이션과 개발 서버
 
 ```bash
-pnpm --filter @jobcodi/api migration:up
-pnpm dev:api
+pnpm migration:up
+pnpm dev
 ```
 
 ## 명령어
@@ -84,7 +83,7 @@ pnpm dev:api
 | `pnpm typecheck` | 전 워크스페이스 타입 체크 |
 | `pnpm lint` | 전 워크스페이스 lint |
 | `pnpm test` | 전 워크스페이스 테스트 |
-| `pnpm dev:api` | API 개발 서버 |
+| `pnpm dev` | API 개발 서버 |
 
 ## 환경 변수
 

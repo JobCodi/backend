@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.internal.json",
+  "compilerOptions": { "outDir": "../../dist", "rootDir": "../.." },
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.test.ts"]
+}

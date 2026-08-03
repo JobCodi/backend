@@ -1,6 +1,6 @@
 # 데이터 모델
 
-PostgreSQL + MikroORM. 엔티티는 소유 도메인 모듈 안에 둔다 (`apps/api/src/modules/<feature>/entities/`).
+PostgreSQL + MikroORM. 엔티티는 소유 도메인 모듈 안에 둔다 (`src/modules/<feature>/entities/`).
 
 ## 1. ERD
 
@@ -210,7 +210,7 @@ interface MatchReason {
 
 ## 5. Taxonomy
 
-직군·역할은 코드 테이블이 아니라 **정적 상수**로 관리한다 (`packages/contracts/src/taxonomy.ts`). 마이그레이션 없이 배포로 바뀌고, LLM 프롬프트에 그대로 주입되기 때문이다.
+직군·역할은 코드 테이블이 아니라 **정적 상수**로 관리한다 (`internal/contracts/src/taxonomy.ts`). 마이그레이션 없이 배포로 바뀌고, LLM 프롬프트에 그대로 주입되기 때문이다.
 
 ```text
 JobFamily            Roles
@@ -227,7 +227,7 @@ CORPORATE (경영지원)    HR FINANCE ACCOUNTING LEGAL GA STRATEGY
 MANUFACTURING (생산)   PRODUCTION QUALITY RND_ENGINEER FACILITY
 ```
 
-소스별 분류 → JobCodi taxonomy 매핑은 `apps/api/src/modules/ingestion/mappings/<sourceId>.ts`에 둔다. 매핑되지 않는 값은 `jobFamily: null`로 두고, 키워드 매칭으로만 처리한다. **추측해서 억지 매핑하지 않는다.**
+소스별 분류 → JobCodi taxonomy 매핑은 `src/modules/ingestion/mappings/<sourceId>.ts`에 둔다. 매핑되지 않는 값은 `jobFamily: null`로 두고, 키워드 매칭으로만 처리한다. **추측해서 억지 매핑하지 않는다.**
 
 ## 6. 마이그레이션 규칙
 

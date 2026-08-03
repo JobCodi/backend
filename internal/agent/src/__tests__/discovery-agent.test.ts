@@ -1,0 +1,65 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { JobQueryPort } from "../../../job-mcp/src/index.js";
+import type { GoalInput } from "../../../contracts/src/index.js";
+import { createDiscoveryAgent } from "../discovery-agent.js";
+import type { DiscoveryAgentInput } from "../types.js";
+
+const goalInput: GoalInput = {
+  companySizes: ["MID"],
+  jobFamily: "DEV",
+  roles: [],
+  experienceLevel: "ENTRY",
+  regions: ["SEOUL"],
+  employmentTypes: ["FULL_TIME"],
+  targetStartAt: null,
+};
+
+const noopJobQueryPort: JobQueryPort = {
+  count: async () => 0,
+  search: async () => ({ items: [], nextCursor: null, hasMore: false }),
+  get: async () => null,
+  taxonomy: async () => [],
+};
+
+function initialInput(): DiscoveryAgentInput {
+  return {
+    goalInput,
+    turnIndex: 0,
+    filledSlots: [],
+    criteriaDraft: {},
+    criteriaSources: {},
+    history: [],
+    latestAnswer: null,
+    mustCommit: false,
+  };
+}
+
+describe("createDiscoveryAgent — credential detection (no network in this environment)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("routes straight to the fallback flow when no API key is configured, without attempting a network call", async () => {
+    vi.stubEnv("AI_PROVIDER", "anthropic");
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("OPENAI_API_KEY", "");
+
+    const agent = createDiscoveryAgent({ jobQueryPort: noopJobQueryPort });
+    const outcome = await agent.runTurn(initialInput());
+
+    expect(outcome.kind).toBe("turn");
+    if (outcome.kind !== "turn") throw new Error("expected a turn");
+    expect(outcome.fallback).toBe(true);
+    expect(outcome.turn.index).toBe(1);
+  });
+
+  it("also falls back for the openai provider when OPENAI_API_KEY is blank", async () => {
+    vi.stubEnv("AI_PROVIDER", "openai");
+    vi.stubEnv("OPENAI_API_KEY", "");
+
+    const agent = createDiscoveryAgent({ jobQueryPort: noopJobQueryPort });
+    const outcome = await agent.runTurn(initialInput());
+
+    expect(outcome.fallback).toBe(true);
+  });
+});

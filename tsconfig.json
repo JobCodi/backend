@@ -10,6 +10,11 @@
     "sourceMap": true,
     "outDir": "./dist",
     "baseUrl": "./",
+    "paths": {
+      "@jobcodi/contracts": ["dist/internal/contracts/src/index.d.ts"],
+      "@jobcodi/job-mcp": ["dist/internal/job-mcp/src/index.d.ts"],
+      "@jobcodi/agent": ["dist/internal/agent/src/index.d.ts"]
+    },
     "incremental": true,
     "strict": true,
     "strictPropertyInitialization": false,

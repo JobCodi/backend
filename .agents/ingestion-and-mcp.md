@@ -2,8 +2,8 @@
 
 ## 경계 확인
 
-- 의존 방향 `contracts → job-mcp → agent → api`를 지킨다.
-- `apps/api`는 CJS·레거시 데코레이터, `packages/job-mcp`와 `packages/agent`는 ESM·Stage 3 데코레이터다. ESM 런타임 값은 API에서 `await import()`로만 불러온다.
+- 의존 방향 `contracts → job-mcp → agent → src`를 지킨다.
+- root `src`는 CJS·레거시 데코레이터, `internal/job-mcp`와 `internal/agent`는 ESM·Stage 3 데코레이터다. ESM 런타임 값은 `src`에서 `importInternalEsm()`으로 불러온다.
 - TypeMCP 생성자 입력은 `unknown`으로 받고 타입 가드로 검증한다.
 
 ## 수집 안전성

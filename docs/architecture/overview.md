@@ -1,10 +1,10 @@
 # 아키텍처 개요
 
-## 1. 왜 모노레포인가
+## 1. 왜 내부 ESM 모듈로 분리하는가
 
 NestJS는 **레거시 데코레이터**(`experimentalDecorators: true` + `emitDecoratorMetadata`)를 요구한다. TypeChain/TypeMCP는 **표준 Stage 3 데코레이터**(`experimentalDecorators: false`)를 요구한다. `experimentalDecorators`는 tsconfig 단위 플래그라 한 컴파일 유닛에서 공존할 수 없다.
 
-따라서 backend 레포는 npm workspaces 모노레포로 나눈다. 각 패키지가 자기 tsconfig를 갖고, NestJS 앱은 **빌드된 JS**를 임포트한다. 데코레이터는 모듈 평가 시점에 이미 적용된 상태라 런타임 충돌이 없다.
+따라서 backend는 workspace 없는 단일 NestJS 레포이며, `internal/*`만 별도 tsconfig로 컴파일한다. root NestJS 앱은 **빌드된 내부 ESM JS**를 동적으로 임포트한다. 데코레이터는 모듈 평가 시점에 이미 적용된 상태라 런타임 충돌이 없다.
 
 이 구조는 실측으로 검증했다:
 
@@ -15,33 +15,33 @@ NestJS는 **레거시 데코레이터**(`experimentalDecorators: true` + `emitDe
   메서드 직접 호출           →  정상 동작                                         ✓
 ```
 
-## 2. 패키지 구성
+## 2. 단일 레포 구성
 
 ```text
 backend/
-├── apps/
-│   └── api/                  @jobcodi/api          NestJS  · legacy decorators · CJS
-├── packages/
-│   ├── contracts/            @jobcodi/contracts    순수 TS · 데코레이터 없음 · ESM
-│   ├── job-mcp/              @jobcodi/job-mcp      TypeMCP · 표준 데코레이터 · ESM
-│   └── agent/                @jobcodi/agent        TypeChain · 표준 데코레이터 · ESM
-└── docs/
+├── src/                    NestJS API · legacy decorators · CJS
+├── internal/
+│   ├── contracts/          zod 스키마·타입 정본 · ESM
+│   ├── job-mcp/            TypeMCP 서버 · 표준 decorators · ESM
+│   └── agent/              TypeChain 에이전트 · 표준 decorators · ESM
+├── package.json            단일 앱 의존성·명령
+└── pnpm-lock.yaml
 ```
 
-| 패키지 | 책임 | 의존 |
+| 내부 모듈 | 책임 | 의존 |
 | --- | --- | --- |
-| `@jobcodi/contracts` | zod 스키마와 타입 정본. taxonomy, `GoalInput`, `SearchCriteria`, `JobPosting` DTO | zod |
-| `@jobcodi/job-mcp` | `@McpServer`/`@McpTool` 선언, `JobQueryPort` 포트, stdio·HTTP 호스트 | contracts, @theorvane/type-mcp |
-| `@jobcodi/agent` | `@Agent`/`@Tool` 대화 에이전트, 모델 프로바이더 스위칭 | contracts, job-mcp, @theorvane/type-chain, langchain |
-| `@jobcodi/api` | HTTP API, MikroORM 영속화, 수집 어댑터, 스코어링, 오케스트레이션 | 위 셋 전부 |
+| `internal/contracts` | zod 스키마와 타입 정본. taxonomy, `GoalInput`, `SearchCriteria`, `JobPosting` DTO | zod |
+| `internal/job-mcp` | `@McpServer`/`@McpTool` 선언, `JobQueryPort` 포트, stdio·HTTP 호스트 | contracts, @theorvane/type-mcp |
+| `internal/agent` | `@Agent`/`@Tool` 대화 에이전트, 모델 프로바이더 스위칭 | contracts, job-mcp, @theorvane/type-chain, langchain |
+| `src` | HTTP API, MikroORM 영속화, 수집 어댑터, 스코어링, 오케스트레이션 | internal 전부 |
 
-**의존 방향은 단방향이다.** `contracts → job-mcp → agent → api`. 역방향 임포트는 금지한다.
+**의존 방향은 단방향이다.** `contracts → job-mcp → agent → src`. 역방향 임포트는 금지한다.
 
 ## 3. 런타임 경계
 
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
-│ apps/api  (NestJS, CJS)                                         │
+│ root NestJS app  (NestJS, CJS)                                         │
 │                                                                 │
 │  Controllers ── Services ── MikroORM ── PostgreSQL              │
 │                    │                                            │
@@ -59,14 +59,14 @@ backend/
 └────────────────────────────┼────────────────┼───────────────────┘
                              ↓                ↓
 ┌────────────────────────────────────────────────────────────────┐
-│ packages/agent (ESM, 표준 데코레이터)                            │
+│ internal/agent (ESM, 표준 데코레이터)                            │
 │   @Agent DiscoveryAgent                                        │
 │     @Tool record_answer                                        │
 │     @Tool commit_criteria                                      │
 │         │                                                      │
 │         │ createTypeMcpLangChainTools()                        │
 │         ↓                                                      │
-│ packages/job-mcp (ESM, 표준 데코레이터)                          │
+│ internal/job-mcp (ESM, 표준 데코레이터)                          │
 │   @McpServer JobMcpServer                                      │
 │     @McpTool count_jobs / list_taxonomy / search_jobs / get_job│
 │         └── JobQueryPort (resolver로 주입)                      │
@@ -86,10 +86,10 @@ backend/
 
 ### 3.2 JobQueryPort — 의존 역전 지점
 
-`packages/job-mcp`는 DB를 모른다. `JobQueryPort` 인터페이스만 정의하고, 구현은 `apps/api`가 MikroORM으로 제공한다. TypeMCP의 `InstanceResolver`가 이 주입 지점이다.
+`internal/job-mcp`는 DB를 모른다. `JobQueryPort` 인터페이스만 정의하고, 구현은 `root NestJS app`가 MikroORM으로 제공한다. TypeMCP의 `InstanceResolver`가 이 주입 지점이다.
 
 ```ts
-// packages/job-mcp — 포트만 정의
+// internal/job-mcp — 포트만 정의
 export interface JobQueryPort {
   count(query: CriteriaQuery): Promise<number>;
   search(query: CriteriaQuery, page: PageRequest): Promise<JobSearchResult>;
@@ -97,7 +97,7 @@ export interface JobQueryPort {
   taxonomy(kind: TaxonomyKind): Promise<TaxonomyEntry[]>;
 }
 
-// apps/api — 구현 주입
+// root NestJS app — 구현 주입
 const tools = await createTypeMcpLangChainTools(JobMcpServer, {
   resolver: { resolve: () => new JobMcpServer(this.jobQueryAdapter) },
 });
@@ -119,14 +119,14 @@ export class JobMcpServer {
 }
 ```
 
-### 3.3 ESM 패키지를 CJS NestJS에서 소비하는 규칙
+### 3.3 내부 ESM 모듈을 CJS NestJS에서 소비하는 규칙
 
-`@jobcodi/agent`와 `@jobcodi/job-mcp`는 ESM 전용이다(`@theorvane/type-chain`이 ESM 전용이라 그렇다). NestJS 앱은 CJS다.
+`internal/agent`와 `internal/job-mcp`는 ESM 전용이다(`@theorvane/type-chain`이 ESM 전용이라 그렇다). root NestJS 앱은 CJS다.
 
 | 대상 | 방법 |
 | --- | --- |
-| 타입 | 최상단 `import type { ... } from "@jobcodi/agent"` — 컴파일 시 소거되므로 안전 |
-| 런타임 값 | `await import("@jobcodi/agent")` — async provider 팩토리 안에서 |
+| 타입 | root `tsconfig.json` alias를 통한 `import type { ... } from "@jobcodi/agent"` — 컴파일 시 소거되므로 안전 |
+| 런타임 값 | `importInternalEsm("agent")` — async provider 팩토리 안에서 |
 
 NestJS async provider가 이 경계에 정확히 맞는다.
 
@@ -135,7 +135,7 @@ NestJS async provider가 이 경계에 정확히 맞는다.
   provide: DISCOVERY_AGENT_FACTORY,
   inject: [JobQueryAdapter, ConfigService],
   useFactory: async (port: JobQueryAdapter, config: ConfigService) => {
-    const { createDiscoveryAgent } = await import("@jobcodi/agent");
+    const { createDiscoveryAgent } = await importInternalEsm("agent");
     return createDiscoveryAgent({ port, model: config.get("ai") });
   },
 }
