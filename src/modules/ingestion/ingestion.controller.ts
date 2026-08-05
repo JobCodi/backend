@@ -1,7 +1,6 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, Headers, HttpCode, HttpStatus, Inject, NotFoundException, Param, Patch, Post } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { EnvConfig } from "../../config/env.schema";
-import { AdminUnauthorizedException } from "../../common/exceptions/domain.exception";
 import { CONTRACTS } from "../../shared/application-modules.tokens";
 import type { ContractsModule } from "../../shared/application-modules.types";
 import { parseOrThrow } from "../../common/utils/validate.util";
@@ -9,6 +8,7 @@ import { CrawlSiteService, type CreateCrawlSiteInput } from "./crawl-site.servic
 import type { CrawlSite, CrawlSiteStatus } from "./entities/crawl-site.entity";
 import { BuiltinCrawlPluginRegistry } from "./plugins/builtin-crawl-plugin.registry";
 import { IngestionService } from "./ingestion.service";
+import { AdminAuthService } from "../admin-auth/admin-auth.service";
 
 interface ManualRunRequest {
   readonly sourceId?: string;
@@ -45,13 +45,13 @@ export class IngestionController {
     @Inject(CONTRACTS) private readonly contracts: ContractsModule,
     private readonly crawlSiteService: CrawlSiteService,
     private readonly pluginRegistry: BuiltinCrawlPluginRegistry,
+    private readonly adminAuthService: AdminAuthService,
   ) {}
 
-  private requireAdmin(token: string | undefined): void {
+  private async requireAdmin(token: string | undefined, authorization?: string): Promise<void> {
     const adminToken = this.configService.get("ADMIN_TOKEN", { infer: true });
-    if (adminToken.length === 0 || token !== adminToken) {
-      throw new AdminUnauthorizedException();
-    }
+    if (adminToken.length > 0 && token === adminToken) return;
+    await this.adminAuthService.authenticate(authorization);
   }
 
   private async requireSite(id: string): Promise<CrawlSite> {
@@ -78,14 +78,20 @@ export class IngestionController {
   }
 
   @Get("plugins")
-  getPlugins(@Headers("x-admin-token") token: string | undefined): { readonly plugins: unknown } {
-    this.requireAdmin(token);
+  async getPlugins(
+    @Headers("x-admin-token") token: string | undefined,
+    @Headers("authorization") authorization: string | undefined,
+  ): Promise<{ readonly plugins: unknown }> {
+    await this.requireAdmin(token, authorization);
     return { plugins: this.pluginRegistry.list() };
   }
 
   @Get("crawl-sites")
-  async getCrawlSites(@Headers("x-admin-token") token: string | undefined): Promise<{ readonly crawlSites: readonly Record<string, unknown>[] }> {
-    this.requireAdmin(token);
+  async getCrawlSites(
+    @Headers("x-admin-token") token: string | undefined,
+    @Headers("authorization") authorization: string | undefined,
+  ): Promise<{ readonly crawlSites: readonly Record<string, unknown>[] }> {
+    await this.requireAdmin(token, authorization);
     const sites = await this.crawlSiteService.list();
     return { crawlSites: sites.map(toCrawlSiteResponse) };
   }
@@ -93,9 +99,10 @@ export class IngestionController {
   @Post("crawl-sites")
   async createCrawlSite(
     @Headers("x-admin-token") token: string | undefined,
+    @Headers("authorization") authorization: string | undefined,
     @Body() body: CreateCrawlSiteInput,
   ): Promise<Record<string, unknown>> {
-    this.requireAdmin(token);
+    await this.requireAdmin(token, authorization);
     try {
       return toCrawlSiteResponse(await this.crawlSiteService.create(body));
     } catch (error) {
@@ -106,10 +113,11 @@ export class IngestionController {
   @Patch("crawl-sites/:id/status")
   async transitionCrawlSite(
     @Headers("x-admin-token") token: string | undefined,
+    @Headers("authorization") authorization: string | undefined,
     @Param("id") id: string,
     @Body() body: CrawlSiteTransitionRequest,
   ): Promise<Record<string, unknown>> {
-    this.requireAdmin(token);
+    await this.requireAdmin(token, authorization);
     const site = await this.requireSite(id);
     try {
       switch (body.status) {
@@ -135,10 +143,11 @@ export class IngestionController {
   @HttpCode(HttpStatus.ACCEPTED)
   async triggerCrawlSiteRun(
     @Headers("x-admin-token") token: string | undefined,
+    @Headers("authorization") authorization: string | undefined,
     @Param("id") id: string,
     @Body() body: ManualRunRequest,
   ): Promise<{ readonly status: string }> {
-    this.requireAdmin(token);
+    await this.requireAdmin(token, authorization);
     const site = await this.requireSite(id);
     if (site.status !== "active") {
       throw new ConflictException("Only active crawl sites can be executed.");
@@ -152,9 +161,10 @@ export class IngestionController {
   @HttpCode(HttpStatus.ACCEPTED)
   async triggerRun(
     @Headers("x-admin-token") token: string | undefined,
+    @Headers("authorization") authorization: string | undefined,
     @Body() body: ManualRunRequest,
   ): Promise<{ readonly status: string }> {
-    this.requireAdmin(token);
+    await this.requireAdmin(token, authorization);
     const query = parseOrThrow(this.contracts.criteriaQuerySchema, body.query ?? {});
     await this.ingestionService.collectFor(query, "manual");
     return { status: "accepted" };

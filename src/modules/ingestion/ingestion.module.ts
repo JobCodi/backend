@@ -8,13 +8,14 @@ import { SearchCriteriaVersion } from "../criteria/entities/search-criteria-vers
 import { IngestionService } from "./ingestion.service";
 import { IngestionController } from "./ingestion.controller";
 import { IngestionSchedulerService } from "./ingestion-scheduler.service";
+import { AdminAuthModule } from "../admin-auth/admin-auth.module";
 import { CrawlSiteService } from "./crawl-site.service";
 import { BuiltinCrawlPluginRegistry } from "./plugins/builtin-crawl-plugin.registry";
 import { ConfiguredSiteAdapterFactory } from "./configured-site-adapter.factory";
 import { CONFIGURED_SITE_ADAPTER_FACTORY } from "./configured-site-adapter.token";
 
 @Module({
-  imports: [MikroOrmModule.forFeature([IngestionRun, CrawlSite, CrawlSiteEntryUrl, DiscoverySession, SearchCriteriaVersion])],
+  imports: [AdminAuthModule, MikroOrmModule.forFeature([IngestionRun, CrawlSite, CrawlSiteEntryUrl, DiscoverySession, SearchCriteriaVersion])],
   controllers: [IngestionController],
   providers: [
     IngestionService,

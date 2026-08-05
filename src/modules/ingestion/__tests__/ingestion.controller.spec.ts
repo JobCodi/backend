@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
+import { AdminUnauthorizedException } from "../../../common/exceptions/domain.exception";
 import { IngestionController } from "../ingestion.controller";
 
 const validSiteInput = {
@@ -26,6 +27,7 @@ function createController(site: { readonly id: string; readonly status: "draft" 
     { criteriaQuerySchema: { safeParse: () => ({ success: true, data: {} }) } } as never,
     crawlSiteService as never,
     pluginRegistry as never,
+    { authenticate: jest.fn((authorization: string | undefined) => authorization === undefined ? Promise.reject(new AdminUnauthorizedException()) : Promise.resolve({ email: "admin@jobcodi.test" })) } as never,
   );
   return { controller, ingestionService, crawlSiteService };
 }
@@ -34,15 +36,16 @@ describe("IngestionController crawl-site administration", () => {
   it("requires X-Admin-Token for plugin and crawl-site administration", async () => {
     const { controller } = createController();
 
-    expect(() => controller.getPlugins(undefined)).toThrow();
-    await expect(controller.createCrawlSite(undefined, validSiteInput)).rejects.toMatchObject({ getStatus: expect.any(Function) });
+    await expect(controller.getPlugins(undefined, undefined)).rejects.toMatchObject({ getStatus: expect.any(Function) });
+    await expect(controller.getPlugins(undefined, "Bearer session-token")).resolves.toMatchObject({ plugins: expect.any(Array) });
+    await expect(controller.createCrawlSite(undefined, undefined, validSiteInput)).rejects.toMatchObject({ getStatus: expect.any(Function) });
   });
 
   it("maps invalid plugin settings to a bad request", async () => {
     const { controller, crawlSiteService } = createController();
     crawlSiteService.create.mockRejectedValueOnce(new Error("validation: Plugin configuration is invalid."));
 
-    await expect(controller.createCrawlSite("admin-secret", validSiteInput)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(controller.createCrawlSite("admin-secret", undefined, validSiteInput)).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it("transitions an existing site and rejects an unknown site", async () => {
@@ -50,18 +53,18 @@ describe("IngestionController crawl-site administration", () => {
     const { controller, crawlSiteService } = createController(pendingSite);
     crawlSiteService.approve.mockImplementation(async (site: { status: string }) => { site.status = "active"; });
 
-    await expect(controller.transitionCrawlSite("admin-secret", "site-1", { status: "active" })).resolves.toMatchObject({ status: "active" });
+    await expect(controller.transitionCrawlSite("admin-secret", undefined, "site-1", { status: "active" })).resolves.toMatchObject({ status: "active" });
     expect(crawlSiteService.approve).toHaveBeenCalledWith(pendingSite, "admin");
 
     const missing = createController();
-    await expect(missing.controller.transitionCrawlSite("admin-secret", "missing", { status: "active" })).rejects.toBeInstanceOf(NotFoundException);
+    await expect(missing.controller.transitionCrawlSite("admin-secret", undefined, "missing", { status: "active" })).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it("rejects manual execution for a pending site without collecting", async () => {
     const pendingSite = { id: "site-1", sourceId: "site_site-1", status: "pending_review" as const };
     const { controller, ingestionService } = createController(pendingSite);
 
-    await expect(controller.triggerCrawlSiteRun("admin-secret", "site-1", { query: {} })).rejects.toBeInstanceOf(ConflictException);
+    await expect(controller.triggerCrawlSiteRun("admin-secret", undefined, "site-1", { query: {} })).rejects.toBeInstanceOf(ConflictException);
     expect(ingestionService.collectFor).not.toHaveBeenCalled();
   });
 });

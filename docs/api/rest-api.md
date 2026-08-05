@@ -381,13 +381,24 @@ base URL: `/api/v1`
 }
 ```
 
+### 관리자 로그인 API
+
+최초 운영자는 서버 환경의 `ADMIN_BOOTSTRAP_EMAIL`, 16자 이상 `ADMIN_BOOTSTRAP_PASSWORD`, 32자 이상 `ADMIN_SESSION_SECRET`을 설정해 생성한다. bootstrap 계정은 이미 존재하면 덮어쓰지 않는다. 비밀번호 평문·해시·session secret은 응답, 로그, API 문서 예시에 노출하지 않는다.
+
+```text
+POST /admin/auth/login    { email, password } → { accessToken, expiresAt, admin: { email } }
+GET  /admin/auth/me       Authorization: Bearer <accessToken>
+```
+
+로그인 세션은 서버가 HMAC으로 서명하고 기본 1시간 뒤 만료된다. 관리자 UI는 access token을 브라우저 `sessionStorage`에만 보관한다. `ADMIN_TOKEN`은 기존 서버 자동화의 `X-Admin-Token` 호환용이며 브라우저에 배포하거나 저장하지 않는다.
+
 ### `POST /ingestion/runs`
 
-관리자 수동 수집. MVP에서는 `X-Admin-Token` 헤더로 보호한다.
+관리자 수동 수집. `Authorization: Bearer <accessToken>` 또는 호환 `X-Admin-Token`으로 보호한다.
 
 ### 수집 사이트 관리자 API
 
-아래 API는 모두 `X-Admin-Token` 헤더가 필요하다. `GET /ingestion/sources`는 기존처럼 공개 상태 조회이며, 활성 `CrawlSite`의 adapter도 목록에 포함된다.
+아래 API는 모두 `Authorization: Bearer <accessToken>` 또는 호환 `X-Admin-Token`이 필요하다. `GET /ingestion/sources`는 기존처럼 공개 상태 조회이며, 활성 `CrawlSite`의 adapter도 목록에 포함된다.
 
 ```text
 GET   /ingestion/plugins
