@@ -1,7 +1,9 @@
 import { Controller, Get } from "@nestjs/common";
-import { EntityManager } from "@mikro-orm/postgresql";
+import { InjectRepository } from "@mikro-orm/nestjs";
+import { EntityRepository } from "@mikro-orm/postgresql";
 import { ConfigService } from "@nestjs/config";
 import type { EnvConfig } from "../../config/env.schema";
+import { JobPosting } from "../jobs/entities/job-posting.entity";
 
 /**
  * rest-api.md §8 — `ai.reachable` reports whether credentials are
@@ -13,7 +15,8 @@ import type { EnvConfig } from "../../config/env.schema";
 @Controller("health")
 export class HealthController {
   constructor(
-    private readonly em: EntityManager,
+    @InjectRepository(JobPosting)
+    private readonly jobPostingRepo: EntityRepository<JobPosting>,
     private readonly configService: ConfigService<EnvConfig, true>,
   ) {}
 
@@ -21,7 +24,7 @@ export class HealthController {
   async getHealth(): Promise<{ status: string; db: string; ai: { provider: string; reachable: boolean } }> {
     let db = "ok";
     try {
-      await this.em.getConnection().execute("select 1");
+      await this.jobPostingRepo.getEntityManager().getConnection().execute("select 1");
     } catch {
       db = "error";
     }

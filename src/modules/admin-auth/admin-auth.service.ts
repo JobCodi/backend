@@ -49,17 +49,18 @@ export class AdminAuthService implements OnModuleInit {
       throw new Error("ADMIN_BOOTSTRAP_EMAIL and a 16+ character ADMIN_BOOTSTRAP_PASSWORD are required together.");
     }
     this.requireSessionSecret();
-    const existing = await this.adminUsers.findOne({ email });
+    const em = this.adminUsers.getEntityManager().fork({ clear: true });
+    const existing = await em.getRepository(AdminUser).findOne({ email });
     if (existing !== null) return;
 
     const admin = new AdminUser();
     admin.email = email;
     admin.passwordHash = await this.hashPassword(password);
-    await this.adminUsers.getEntityManager().persistAndFlush(admin);
+    await em.persistAndFlush(admin);
   }
 
   async login(email: string, password: string): Promise<AdminLoginResult> {
-    const admin = await this.adminUsers.findOne({ email: normalizeEmail(email) });
+    const admin = await this.adminRepository().findOne({ email: normalizeEmail(email) });
     if (admin === null || !admin.isActive || !(await this.verifyPassword(password, admin.passwordHash))) {
       throw new AdminUnauthorizedException();
     }
@@ -75,9 +76,13 @@ export class AdminAuthService implements OnModuleInit {
     if (token === undefined) throw new AdminUnauthorizedException();
     const payload = this.verify(token);
     if (payload.exp <= Math.floor(Date.now() / 1000)) throw new AdminUnauthorizedException();
-    const admin = await this.adminUsers.findOne({ email: payload.email });
+    const admin = await this.adminRepository().findOne({ email: payload.email });
     if (admin === null || !admin.isActive) throw new AdminUnauthorizedException();
     return { email: admin.email };
+  }
+
+  private adminRepository(): EntityRepository<AdminUser> {
+    return this.adminUsers.getEntityManager().fork({ clear: true }).getRepository(AdminUser);
   }
 
   private requireSessionSecret(): string {
