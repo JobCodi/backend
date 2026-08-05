@@ -26,6 +26,7 @@ function toCrawlSiteResponse(site: CrawlSite): Record<string, unknown> {
     displayName: site.displayName,
     pluginId: site.pluginId,
     pluginConfig: site.pluginConfig,
+    entryUrls: site.entryUrls.getItems().map((entryUrl) => entryUrl.url),
     termsUrl: site.termsUrl,
     status: site.status,
     minIntervalMs: site.minIntervalMs,

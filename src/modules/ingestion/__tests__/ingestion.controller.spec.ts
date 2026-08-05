@@ -13,7 +13,7 @@ const validSiteInput = {
 function createController(site: { readonly id: string; readonly status: "draft" | "pending_review" | "active" | "suspended" } | null = null) {
   const ingestionService = { listSources: jest.fn(), collectFor: jest.fn().mockResolvedValue({}) };
   const crawlSiteService = {
-    create: jest.fn().mockResolvedValue(site ?? { id: "site-1", status: "draft", ...validSiteInput }),
+    create: jest.fn().mockResolvedValue(site ?? { id: "site-1", status: "draft", ...validSiteInput, entryUrls: { getItems: () => [] } }),
     list: jest.fn().mockResolvedValue(site === null ? [] : [site]),
     findById: jest.fn().mockResolvedValue(site),
     submitForReview: jest.fn().mockResolvedValue(undefined),
@@ -49,7 +49,7 @@ describe("IngestionController crawl-site administration", () => {
   });
 
   it("transitions an existing site and rejects an unknown site", async () => {
-    const pendingSite = { id: "site-1", status: "pending_review" as const };
+    const pendingSite = { id: "site-1", status: "pending_review" as const, entryUrls: { getItems: () => [] } };
     const { controller, crawlSiteService } = createController(pendingSite);
     crawlSiteService.approve.mockImplementation(async (site: { status: string }) => { site.status = "active"; });
 
