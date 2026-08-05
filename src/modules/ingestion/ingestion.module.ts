@@ -10,11 +10,20 @@ import { IngestionController } from "./ingestion.controller";
 import { IngestionSchedulerService } from "./ingestion-scheduler.service";
 import { CrawlSiteService } from "./crawl-site.service";
 import { BuiltinCrawlPluginRegistry } from "./plugins/builtin-crawl-plugin.registry";
+import { ConfiguredSiteAdapterFactory } from "./configured-site-adapter.factory";
+import { CONFIGURED_SITE_ADAPTER_FACTORY } from "./configured-site-adapter.token";
 
 @Module({
   imports: [MikroOrmModule.forFeature([IngestionRun, CrawlSite, CrawlSiteEntryUrl, DiscoverySession, SearchCriteriaVersion])],
   controllers: [IngestionController],
-  providers: [IngestionService, IngestionSchedulerService, CrawlSiteService, BuiltinCrawlPluginRegistry],
+  providers: [
+    IngestionService,
+    IngestionSchedulerService,
+    CrawlSiteService,
+    BuiltinCrawlPluginRegistry,
+    ConfiguredSiteAdapterFactory,
+    { provide: CONFIGURED_SITE_ADAPTER_FACTORY, useExisting: ConfiguredSiteAdapterFactory },
+  ],
   exports: [IngestionService],
 })
 export class IngestionModule {}

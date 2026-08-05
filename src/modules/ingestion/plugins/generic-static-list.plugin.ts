@@ -1,7 +1,7 @@
 import { load } from "cheerio";
 import { z } from "zod";
 import type { RawPosting } from "@jobcodi/contracts";
-import type { BuiltinCrawlPlugin, CrawlPluginContext } from "./builtin-crawl-plugin.js";
+import type { BuiltinCrawlPlugin, CrawlPluginContext } from "./builtin-crawl-plugin";
 
 const selectorSchema = z.string().trim().min(1).max(300);
 

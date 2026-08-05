@@ -97,20 +97,21 @@ pnpm dev
 | `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` | — | 선택한 프로바이더의 키 |
 | `INGEST_WORK24_API_KEY` | — | 고용24 공공데이터 API |
 | `INGEST_SARAMIN_API_KEY` | — | 사람인 오픈 API |
-| `INGEST_HTML_CRAWL_ENABLED` | `false` | HTML 크롤러 마스터 스위치 |
-| `INGEST_HTML_CRAWL_ALLOWLIST` | (빈 값) | 크롤 허용 도메인 CSV |
+| `INGEST_HTML_CRAWL_ENABLED` | `false` | 승인된 내장 플러그인 사이트 수집 마스터 스위치 |
+| `ADMIN_TOKEN` | — | 사이트 등록·검토·승인·수동 실행 관리자 토큰 |
 | `MCP_HTTP_ENABLED` | `false` | 외부 MCP Streamable HTTP 엔드포인트 |
 
 ## 수집 정책 (중요)
 
-**공식 API가 기본이고, HTML 크롤링은 운영자가 명시적으로 켜는 옵션이다.**
+**공식 API가 기본이고, HTML 수집은 관리자가 명시적으로 승인한 사이트별 옵션이다.**
 
-- 공식 API 어댑터(고용24, 사람인, Greenhouse/Lever)는 키만 있으면 자동 활성.
-- HTML 크롤러는 `INGEST_HTML_CRAWL_ENABLED=true` **그리고** 도메인이 allowlist에 있어야 동작한다. 코드에는 어떤 도메인도 기본값으로 넣지 않는다.
-- 크롤러는 robots.txt를 준수하고, 도메인당 레이트리밋을 걸고, 식별 가능한 User-Agent를 쓴다. 로그인 페이지 접근, 봇 탐지 우회, UA 위장은 하지 않는다.
+- 공식 API 어댑터(고용24, 사람인, Greenhouse/Lever)는 기존 키·설정이 있을 때만 활성화된다.
+- 사이트는 내장 플러그인(`generic-static-list` 등), 이용약관 URL, 하나 이상의 HTTPS 목록 URL을 `draft → pending_review → active` 흐름으로 등록한다. `active` 사이트만 수집한다.
+- 수집은 `INGEST_HTML_CRAWL_ENABLED=true`일 때만 가능하다. 전역 도메인 allowlist는 더 이상 실행 경로가 아니다.
+- 각 등록 URL은 공개 hostname·robots.txt·도메인별 rate limit을 통과해야 하며, 로그인 페이지·봇 탐지 우회·UA 위장·헤드리스 브라우저 렌더링은 하지 않는다.
 - **공고 본문 전문은 저장하지 않는다.** 메타데이터·추출 키워드·원문 링크만 저장·노출한다.
 
-어떤 도메인을 allowlist에 넣을지는 운영자가 해당 사이트 이용약관을 확인하고 판단할 몫이다. 전체 규칙은 [수집 파이프라인](docs/architecture/ingestion.md).
+관리 API는 `X-Admin-Token`으로 보호한다. 운영자는 사이트 이용약관을 검토하고 승인할 책임이 있다. 전체 규칙은 [수집 파이프라인](docs/architecture/ingestion.md)을 참고한다.
 
 ## API 설계 규칙
 

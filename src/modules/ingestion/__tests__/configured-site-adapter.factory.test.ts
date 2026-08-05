@@ -21,8 +21,8 @@ function ctx() {
 describe("ConfiguredSiteAdapterFactory", () => {
   it("skips only a robots-disallowed entry URL without requesting its HTML", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(new Response("User-agent: *\nDisallow: /jobs", { status: 200 }));
-    const factory = new ConfiguredSiteAdapterFactory(new BuiltinCrawlPluginRegistry(), fetchImpl);
-    const [adapter] = factory.createFor([site] as never);
+    const factory = new ConfiguredSiteAdapterFactory(new BuiltinCrawlPluginRegistry(), { get: () => true } as never);
+    const [adapter] = factory.createFor([site] as never, fetchImpl);
     if (adapter === undefined) {
       throw new Error("Expected an active site adapter.");
     }
@@ -32,5 +32,16 @@ describe("ConfiguredSiteAdapterFactory", () => {
     expect(result.postings).toEqual([]);
     expect(result.errors).toEqual([expect.objectContaining({ stage: "robots", url: "https://careers.example.com/jobs" })]);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps an active site adapter disabled until the HTML crawl master switch is enabled", () => {
+    const factory = new ConfiguredSiteAdapterFactory(new BuiltinCrawlPluginRegistry(), { get: () => false } as never);
+    const [adapter] = factory.createFor([site] as never);
+    if (adapter === undefined) {
+      throw new Error("Expected an active site adapter.");
+    }
+
+    expect(adapter.isEnabled()).toBe(false);
+    expect(adapter.disabledReason()).toContain("INGEST_HTML_CRAWL_ENABLED");
   });
 });

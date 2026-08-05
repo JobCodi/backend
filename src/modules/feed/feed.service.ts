@@ -128,7 +128,7 @@ export class FeedService {
       const allFailed = attemptedSources.length > 0 && attemptedSources.every((entry) => entry.status === "failed");
 
       const postings = await this.jobsService.findAllMatching(query);
-      const sourceKindById = new Map(this.ingestionService.listSources().map((s) => [s.id, s.kind] as const));
+      const sourceKindById = new Map((await this.ingestionService.listSources()).map((s) => [s.id, s.kind] as const));
 
       const groups = this.jobMcp.groupByDedupeKey(
         postings.map((posting) => ({
@@ -230,7 +230,7 @@ export class FeedService {
     }
 
     if (feed.status === "collecting") {
-      const sources = this.ingestionService.listSources().filter((s) => s.enabled);
+      const sources = (await this.ingestionService.listSources()).filter((s) => s.enabled);
       return { status: "collecting", progress: { completedSources: 0, totalSources: sources.length } };
     }
 

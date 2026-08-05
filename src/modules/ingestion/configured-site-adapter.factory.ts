@@ -1,19 +1,24 @@
-import type { SourceAdapter, FetchContext, IngestionError, NormalizedQuery } from "../../job-mcp/types.js";
-import type { SourceSearchResult } from "../../job-mcp/types.js";
-import { DomainRateLimiter } from "../../job-mcp/crawl/rate-limiter.js";
-import { RobotsCache } from "../../job-mcp/crawl/robots-cache.js";
-import { isPathAllowed } from "../../job-mcp/crawl/robots.js";
-import type { FetchLike } from "../../job-mcp/adapters/http-utils.js";
+import { Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import type { SourceAdapter, FetchContext, IngestionError, NormalizedQuery } from "../../job-mcp/types";
+import type { SourceSearchResult } from "../../job-mcp/types";
+import { DomainRateLimiter } from "../../job-mcp/crawl/rate-limiter";
+import { RobotsCache } from "../../job-mcp/crawl/robots-cache";
+import { isPathAllowed } from "../../job-mcp/crawl/robots";
+import type { FetchLike } from "../../job-mcp/adapters/http-utils";
+import type { EnvConfig } from "../../config/env.schema";
 import type { CrawlSite } from "./entities/crawl-site.entity";
 import { BuiltinCrawlPluginRegistry } from "./plugins/builtin-crawl-plugin.registry";
 
+@Injectable()
 export class ConfiguredSiteAdapterFactory {
   constructor(
     private readonly plugins: BuiltinCrawlPluginRegistry,
-    private readonly fetchImpl: FetchLike = fetch,
+    private readonly configService: ConfigService<EnvConfig, true>,
   ) {}
 
-  createFor(sites: readonly CrawlSite[]): readonly SourceAdapter[] {
+  createFor(sites: readonly CrawlSite[], fetchImpl: FetchLike = fetch): readonly SourceAdapter[] {
+    const crawlEnabled = this.configService.get("INGEST_HTML_CRAWL_ENABLED", { infer: true });
     return sites
       .filter((site) => site.status === "active")
       .flatMap((site) => {
@@ -22,16 +27,19 @@ export class ConfiguredSiteAdapterFactory {
           return [];
         }
         const entryUrls = site.entryUrls.getItems().filter((entry) => entry.enabled);
-        const robotsCache = new RobotsCache("JobCodiBot", this.fetchImpl);
+        const robotsCache = new RobotsCache("JobCodiBot", fetchImpl);
         const limiter = new DomainRateLimiter(site.minIntervalMs);
         const adapter: SourceAdapter = {
           id: site.sourceId,
           kind: "html-crawl",
           displayName: site.displayName,
           compliance: { termsUrl: site.termsUrl, respectsRobotsTxt: true, requiresOptIn: true, minIntervalMs: site.minIntervalMs },
-          isEnabled: () => true,
-          disabledReason: () => null,
+          isEnabled: () => crawlEnabled,
+          disabledReason: () => (crawlEnabled ? null : "INGEST_HTML_CRAWL_ENABLED is not true."),
           search: async (_query: NormalizedQuery, ctx: FetchContext): Promise<SourceSearchResult> => {
+            if (!crawlEnabled) {
+              return { postings: [], errors: [] };
+            }
             const postings = [];
             const errors: IngestionError[] = [];
             for (const entry of entryUrls) {
@@ -48,7 +56,7 @@ export class ConfiguredSiteAdapterFactory {
               }
               await limiter.acquire(entry.hostname);
               try {
-                const response = await this.fetchImpl(entry.url, { signal: ctx.signal, headers: { "User-Agent": ctx.userAgent } });
+                const response = await fetchImpl(entry.url, { signal: ctx.signal, headers: { "User-Agent": ctx.userAgent } });
                 if (!response.ok) {
                   errors.push({ stage: "fetch", message: `HTTP ${response.status}`, url: entry.url });
                   continue;

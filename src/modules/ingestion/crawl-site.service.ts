@@ -29,6 +29,14 @@ export class CrawlSiteService {
     private readonly plugins: BuiltinCrawlPluginRegistry,
   ) {}
 
+  async list(): Promise<readonly CrawlSite[]> {
+    return this.siteRepo.find({}, { populate: ["entryUrls"] });
+  }
+
+  async findById(id: string): Promise<CrawlSite | null> {
+    return this.siteRepo.findOne({ id }, { populate: ["entryUrls"] });
+  }
+
   async create(input: CreateCrawlSiteInput): Promise<CrawlSite> {
     const plugin = this.plugins.get(input.pluginId);
     if (plugin === null) {

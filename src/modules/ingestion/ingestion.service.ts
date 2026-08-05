@@ -8,7 +8,10 @@ import { JOB_MCP } from "../../shared/application-modules.tokens";
 import type { JobMcpModule } from "../../shared/application-modules.types";
 import type { EnvConfig } from "../../config/env.schema";
 import { IngestionRun } from "./entities/ingestion-run.entity";
+import { CrawlSite } from "./entities/crawl-site.entity";
 import { loadAtsBoardsConfig } from "./ats-boards.util";
+import { CONFIGURED_SITE_ADAPTER_FACTORY } from "./configured-site-adapter.token";
+import type { ConfiguredSiteAdapterFactory } from "./configured-site-adapter.factory";
 
 const SOURCE_TIMEOUT_MS = 15_000;
 const MAX_RESULTS_PER_SOURCE = 100;
@@ -28,23 +31,27 @@ export class IngestionService {
     @Inject(JOB_MCP) private readonly jobMcp: JobMcpModule,
     private readonly configService: ConfigService<EnvConfig, true>,
     @InjectRepository(IngestionRun) private readonly runRepo: EntityRepository<IngestionRun>,
+    @InjectRepository(CrawlSite) private readonly crawlSiteRepo: EntityRepository<CrawlSite>,
+    @Inject(CONFIGURED_SITE_ADAPTER_FACTORY) private readonly configuredSiteAdapterFactory: ConfiguredSiteAdapterFactory,
   ) {}
 
-  private buildAdapters(): readonly SourceAdapter[] {
+  private async buildAdapters(): Promise<readonly SourceAdapter[]> {
     const boards = loadAtsBoardsConfig();
+    const sites = await this.crawlSiteRepo.find({ status: "active" }, { populate: ["entryUrls"] });
     return [
       this.jobMcp.createWork24Adapter(),
       this.jobMcp.createSaraminAdapter(),
       this.jobMcp.createGreenhouseAdapter({ boards: boards.greenhouse }),
       this.jobMcp.createLeverAdapter({ companies: boards.lever }),
-      this.jobMcp.createHtmlCrawlAdapter(),
       this.jobMcp.createMockSeedAdapter(),
+      ...this.configuredSiteAdapterFactory.createFor(sites),
     ];
   }
 
   /** `GET /ingestion/sources` — public-safe status only, no secrets. */
-  listSources(): readonly SourceStatus[] {
-    return this.buildAdapters().map((adapter) => this.jobMcp.describeSource(adapter));
+  async listSources(): Promise<readonly SourceStatus[]> {
+    const adapters = await this.buildAdapters();
+    return adapters.map((adapter) => this.jobMcp.describeSource(adapter));
   }
 
   private userAgent(): string {
@@ -57,8 +64,13 @@ export class IngestionService {
    * (data-model.md). Adapter failures never abort the whole run
    * (ingestion.md §10) — they're reflected in `sourceSummary`.
    */
-  async collectFor(query: CriteriaQuery, trigger: "session" | "scheduled" | "manual" = "session"): Promise<CollectionOutcome> {
-    const adapters = this.buildAdapters();
+  async collectFor(
+    query: CriteriaQuery,
+    trigger: "session" | "scheduled" | "manual" = "session",
+    sourceId?: string,
+  ): Promise<CollectionOutcome> {
+    const allAdapters = await this.buildAdapters();
+    const adapters = sourceId === undefined ? allAdapters : allAdapters.filter((adapter) => adapter.id === sourceId);
     const normalizedBySource = new Map<string, readonly NormalizedPosting[]>();
     const summary: SourceSummaryEntry[] = [];
 
