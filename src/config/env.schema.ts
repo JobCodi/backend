@@ -35,7 +35,12 @@ export const envSchema = z.object({
 
   MCP_HTTP_ENABLED: boolFromEnvString(false),
 
+  /** Legacy server-to-server token; browser admin uses a short-lived signed session instead. */
   ADMIN_TOKEN: z.string().optional().default(""),
+  ADMIN_BOOTSTRAP_EMAIL: z.string().optional().default(""),
+  ADMIN_BOOTSTRAP_PASSWORD: z.string().optional().default(""),
+  ADMIN_SESSION_SECRET: z.string().optional().default(""),
+  ADMIN_SESSION_TTL_SECONDS: z.coerce.number().int().min(300).max(86_400).default(3_600),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

@@ -130,6 +130,20 @@ ingestion_run >─────────────────────�
 
 유니크: `(feed_id, posting_id)`, `(feed_id, rank)`
 
+### admin_user
+
+관리자 웹 콘솔 로그인 계정. 일반 구직자 세션(`discovery_session`)과 분리한다.
+
+| 컬럼 | 타입 | 비고 |
+| --- | --- | --- |
+| `id` | uuid PK | |
+| `email` | varchar(320) unique | 소문자 정규화된 관리자 식별자 |
+| `password_hash` | text | `scrypt$<salt>$<derived-key>` 형식. 평문 저장 금지 |
+| `is_active` | boolean | 비활성 계정은 로그인·기존 session 모두 거절 |
+| `created_at` / `updated_at` | timestamptz | |
+
+초기 관리자는 서버 환경의 bootstrap 변수로 한 번 생성한다. access token은 DB에 저장하지 않는 HMAC 서명·만료 세션이며, secret 자체와 비밀번호는 어떤 API 응답에도 포함하지 않는다.
+
 ### crawl_site / crawl_site_entry_url
 
 관리자가 승인하는 플러그인형 채용 사이트 설정. 사이트별로 여러 목록 URL을 둔다.
