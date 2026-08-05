@@ -16,6 +16,7 @@ import { TurnBudgetExceededException, SessionStateInvalidException, ValidationFa
 import { z } from "zod";
 import { parseOrThrow } from "../../common/utils/validate.util";
 import { DiscoveryTurn } from "./entities/discovery-turn.entity";
+import { discoveryInputViolation } from "./discovery-input.guard";
 
 const MAX_TURNS = 5;
 
@@ -173,6 +174,10 @@ export class DiscoveryService {
       throw new ValidationFailedException([{ field: "choiceValue", message: "현재 질문에서 선택할 수 없는 값입니다." }]);
     }
     const text = answerBody.answer ?? matchedChoice?.label ?? choiceValue ?? "";
+    const violation = discoveryInputViolation(pendingTurn.slot as DiscoverySlot, answerBody.answer ?? null);
+    if (violation !== null) {
+      throw new ValidationFailedException([{ field: "answer", message: violation }]);
+    }
 
     const historyEntries = await this.history(session, em);
 

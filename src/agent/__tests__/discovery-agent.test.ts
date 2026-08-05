@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { JobQueryPort } from "../../job-mcp/index.js";
 import type { GoalInput } from "../../contracts/index.js";
 import { createDiscoveryAgent } from "../discovery-agent.js";
+import { buildSystemPrompt } from "../prompts.js";
 import type { DiscoveryAgentInput } from "../types.js";
 
 const goalInput: GoalInput = {
@@ -35,6 +36,13 @@ function initialInput(): DiscoveryAgentInput {
 }
 
 describe("createDiscoveryAgent — credential detection (no network in this environment)", () => {
+  it("instructs an LLM not to solicit unrelated conversation or sensitive data", () => {
+    const prompt = buildSystemPrompt(initialInput());
+
+    expect(prompt).toContain("채용 조건과 무관한 대화를 유도하지 않는다.");
+    expect(prompt).toContain("연락처, 인증정보, 비밀번호 같은 민감정보를 요청하거나 기록하지 않는다.");
+  });
+
   afterEach(() => {
     vi.unstubAllEnvs();
   });
