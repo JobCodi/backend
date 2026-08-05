@@ -1,13 +1,10 @@
-import type { StructuredToolInterface } from "@langchain/core/tools";
-import { createAgent } from "langchain";
-import { toLangChainTools } from "@theorvane/type-chain/legacy";
-import { createLangChainTools } from "@theorvane/type-mcp/langchain";
+import { Agent, buildAgent } from "@theorvane/type-chain/legacy";
 import { criteriaFromGoalInput, mergeCriteriaPatch, searchCriteriaSchema } from "../contracts/index.js";
-import { JobMcpServer, type JobQueryPort } from "../job-mcp/index.js";
+import type { JobQueryPort } from "../job-mcp/index.js";
 import { runFallbackTurn } from "./fallback.js";
 import { hasCredentials, loadChatModel, resolveLlmConfigFromEnv } from "./llm-provider.js";
 import { buildSystemPrompt } from "./prompts.js";
-import { createDiscoveryToolState, DiscoveryTools } from "./tools.js";
+import { createDiscoveryToolState, DiscoveryAgent } from "./tools.js";
 import { DISCOVERY_SLOTS, type DiscoveryAgentInput, type DiscoveryAgentOutcome } from "./types.js";
 
 export interface DiscoveryAgentDeps {
@@ -18,16 +15,19 @@ export interface DiscoveryAgentHandle {
   runTurn(input: DiscoveryAgentInput): Promise<DiscoveryAgentOutcome>;
 }
 
+interface InvokableAgent {
+  invoke(input: { readonly messages: readonly { readonly role: "user" | "assistant"; readonly content: string }[] }): Promise<unknown>;
+}
+
 /**
  * Creates the discovery-interview orchestrator that root `src`'s
  * `DiscoveryService` calls once per turn.
  *
  * Every call first checks for LLM credentials (`hasCredentials`) — a
- * config-only, network-free check exactly like `SourceAdapter.isEnabled()`.
- * Without credentials it goes straight to `runFallbackTurn()`, which is the
- * path this environment actually exercises. With credentials, it attempts
- * the real LangChain/TypeMCP agent and falls back on any error or a timeout
- * past `AI_TIMEOUT_MS` (conversation-design.md §8).
+ * config-only, network-free check. Without credentials it goes straight to
+ * `runFallbackTurn()`. With credentials, it builds a TypeChain legacy
+ * `@Agent` via `buildAgent()` and falls back on any error or timeout past
+ * `AI_TIMEOUT_MS`.
  */
 export function createDiscoveryAgent(deps: DiscoveryAgentDeps): DiscoveryAgentHandle {
   return {
@@ -40,9 +40,7 @@ export function createDiscoveryAgent(deps: DiscoveryAgentDeps): DiscoveryAgentHa
         return await withTimeout(runLlmTurn(input, deps), config.timeoutMs);
       } catch {
         // Provider error, timeout, or malformed tool output: fall back to
-        // the fixed flow rather than surfacing a 503 to the user
-        // (conversation-design.md §8 — never log the underlying cause here,
-        // it may contain prompt/user-answer content).
+        // the fixed flow rather than surfacing a 503 to the user.
         return runFallbackTurn(input);
       }
     },
@@ -70,23 +68,16 @@ async function runLlmTurn(input: DiscoveryAgentInput, deps: DiscoveryAgentDeps):
   const model = await loadChatModel(config);
 
   const state = createDiscoveryToolState();
-  const ownTools = (await toLangChainTools(new DiscoveryTools(state))) as readonly StructuredToolInterface[];
+  // Per-turn system prompt (session state + mustCommit) is applied through
+  // TypeChain @Agent metadata on a thin subclass so buildAgent stays the
+  // only LangChain composition path.
+  class TurnDiscoveryAgent extends DiscoveryAgent {}
+  Agent({ systemPrompt: buildSystemPrompt(input) })(TurnDiscoveryAgent);
 
-  const mcpTools = await createLangChainTools(JobMcpServer, {
-    resolver: { resolve: () => new JobMcpServer(deps.jobQueryPort) },
-  });
-  // conversation-design.md §5: only count_jobs/list_taxonomy are exposed to
-  // the discovery agent — search_jobs/get_job stay MCP-only.
-  const allowedMcpTools = mcpTools.filter(
-    (tool) => tool.name === "count_jobs" || tool.name === "list_taxonomy",
-  );
-
-  const agent = createAgent({
-    model,
-    tools: [...ownTools, ...allowedMcpTools],
-    systemPrompt: buildSystemPrompt(input),
-  });
-
+  const agent = await buildAgent(new TurnDiscoveryAgent(state, deps.jobQueryPort), { model });
+  if (!isInvokableAgent(agent)) {
+    throw new TypeError("TypeChain buildAgent did not return an invokable agent");
+  }
   await agent.invoke({ messages: [...buildMessages(input)] });
 
   if (state.committed !== null) {
@@ -127,6 +118,10 @@ async function runLlmTurn(input: DiscoveryAgentInput, deps: DiscoveryAgentDeps):
   }
 
   throw new Error("discovery agent did not call ask_question or commit_criteria");
+}
+
+function isInvokableAgent(value: unknown): value is InvokableAgent {
+  return typeof value === "object" && value !== null && "invoke" in value && typeof value.invoke === "function";
 }
 
 function buildMessages(
