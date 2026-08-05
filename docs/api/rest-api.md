@@ -371,10 +371,10 @@ base URL: `/api/v1`
                       "requiresOptIn": false, "minIntervalMs": 200 }
     },
     {
-      "id": "html-crawl", "kind": "html-crawl", "displayName": "HTML 크롤러",
+      "id": "site_9f2c", "kind": "html-crawl", "displayName": "예시 채용",
       "enabled": false,
       "disabledReason": "INGEST_HTML_CRAWL_ENABLED is not true.",
-      "compliance": { "termsUrl": null, "respectsRobotsTxt": true,
+      "compliance": { "termsUrl": "https://example.com/terms", "respectsRobotsTxt": true,
                       "requiresOptIn": true, "minIntervalMs": 2000 }
     }
   ]

@@ -2,13 +2,15 @@
 
 ## 1. 원칙
 
-**공식 API가 기본이고, HTML 크롤링은 운영자가 명시적으로 켜는 옵션이다.**
+**공식 API가 기본이고, HTML 수집은 관리자 승인된 내장 플러그인 사이트에만 허용한다.**
 
-국내 주요 채용 사이트 상당수는 이용약관에서 자동 수집을 금지한다. 코드가 기본 설정만으로 약관을 위반하는 상태가 되어서는 안 된다. 따라서:
+국내 주요 채용 사이트 상당수는 이용약관에서 자동 수집을 금지한다. 기본 설정만으로 특정 사이트를 수집하거나 약관을 위반하면 안 된다. 따라서:
 
-- 공식 API 어댑터는 **키만 있으면 자동 활성**된다.
-- HTML 크롤러 어댑터는 `INGEST_HTML_CRAWL_ENABLED=true` **그리고** 도메인이 `INGEST_HTML_CRAWL_ALLOWLIST`에 있어야 동작한다. 둘 중 하나라도 없으면 어댑터가 스스로 비활성 상태를 보고하고 빈 결과를 반환한다.
-- 어떤 도메인을 allowlist에 넣을지는 **운영자의 판단과 책임**이다. 코드에는 어떤 도메인도 기본값으로 넣지 않는다.
+- 공식 API 어댑터는 기존 API 키·보드 설정이 있을 때만 활성화된다.
+- 관리자는 내장 plugin ID, plugin 설정, 이용약관 URL, 하나 이상의 HTTPS 목록 URL을 등록한다. 사용자 JavaScript·임의 명령은 받지 않는다.
+- 등록 사이트는 `draft → pending_review → active → suspended` 상태를 거치며 **`active` 상태만** adapter로 조립된다.
+- `INGEST_HTML_CRAWL_ENABLED=true`가 아니면 active 사이트도 비활성으로 보고 외부 요청을 만들지 않는다.
+- 구 전역 `INGEST_HTML_CRAWL_ALLOWLIST` adapter는 호환용으로만 남고, 새 사이트 수집 경로에는 쓰지 않는다.
 
 ## 2. SourceAdapter 인터페이스
 
@@ -50,7 +52,7 @@ export interface SourceCompliance {
 | `saramin` | `official-api` | `INGEST_SARAMIN_API_KEY` | 사람인 오픈 API. 국내 전 규모 |
 | `greenhouse` | `ats-api` | 항상 (회사 보드 slug 목록 필요) | Greenhouse를 쓰는 스타트업·외국계 공개 job board |
 | `lever` | `ats-api` | 항상 (회사 slug 목록 필요) | Lever를 쓰는 스타트업 공개 job board |
-| `html-crawl` | `html-crawl` | `INGEST_HTML_CRAWL_ENABLED=true` + allowlist | 운영자가 지정한 도메인 |
+| `site_<uuid>` | `html-crawl` | site가 `active`이고 `INGEST_HTML_CRAWL_ENABLED=true` | 관리자가 승인한 내장 플러그인 사이트의 목록 URL |
 
 ### 3.1 ATS 어댑터에 대한 메모
 
@@ -60,18 +62,20 @@ Greenhouse(`boards-api.greenhouse.io`)와 Lever(`api.lever.co`)는 **회사가 �
 
 ## 4. 크롤러 가드
 
-`html-crawl` 어댑터는 요청 전에 아래를 전부 통과해야 한다. 하나라도 실패하면 그 URL은 스킵되고 `ingestion_run.errors`에 사유가 기록된다.
+`active` 수집 사이트의 각 entry URL은 요청 전에 아래를 전부 통과해야 한다. 하나라도 실패하면 그 URL만 스킵되고 `ingestion_run.errors`에 사유가 기록된다.
 
 ```text
-1. 마스터 스위치      INGEST_HTML_CRAWL_ENABLED === "true"        아니면 어댑터 전체 비활성
-2. allowlist         hostname ∈ INGEST_HTML_CRAWL_ALLOWLIST      아니면 스킵
-3. robots.txt        User-agent 매칭 후 Disallow 아님             캐시 TTL 6시간
-4. Crawl-delay       robots.txt의 Crawl-delay ≥ 설정값이면 그걸 사용
-5. 레이트리밋         도메인별 토큰 버킷, 기본 2초 간격
-6. 조건부 요청        If-None-Match / If-Modified-Since 전송      304면 캐시 재사용
-7. User-Agent        INGEST_USER_AGENT (연락처 URL 포함)
-8. 동시성            도메인당 1, 전체 4
+1. 마스터 스위치      INGEST_HTML_CRAWL_ENABLED === "true"        아니면 사이트 adapter 비활성
+2. 승인 상태          CrawlSite.status === "active"               아니면 adapter 미생성
+3. URL 경계           HTTPS·공개 hostname·자격증명 없음             아니면 저장/실행 거절
+4. 플러그인 검증      내장 plugin config와 entry URL 검증           아니면 해당 URL 스킵
+5. robots.txt        User-agent 매칭 후 entry path Disallow 아님   캐시 TTL 6시간
+6. Crawl-delay       robots.txt의 Crawl-delay ≥ 설정값이면 그걸 사용
+7. 레이트리밋         도메인별 토큰 버킷, 사이트별 최소 2초 간격
+8. User-Agent        INGEST_USER_AGENT (연락처 URL 포함)
 ```
+
+플러그인은 선언형 selector와 제한된 필드 매핑만 받는다. 로그인, CAPTCHA 우회, JavaScript 실행, 헤드리스 렌더링 및 URL 자동 확장은 지원하지 않는다.
 
 ### 4.1 robots.txt 처리
 
