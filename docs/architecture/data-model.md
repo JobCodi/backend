@@ -130,6 +130,31 @@ ingestion_run >─────────────────────�
 
 유니크: `(feed_id, posting_id)`, `(feed_id, rank)`
 
+### crawl_site / crawl_site_entry_url
+
+관리자가 승인하는 플러그인형 채용 사이트 설정. 사이트별로 여러 목록 URL을 둔다.
+
+| crawl_site 컬럼 | 타입 | 비고 |
+| --- | --- | --- |
+| `id` | uuid PK | |
+| `source_id` | text unique | `site_<uuid>`, 수집 결과 `sourceId` |
+| `display_name` | text | 운영·피드 요약 표시명 |
+| `plugin_id` / `plugin_config` | text / jsonb | 코드에 등록된 내장 플러그인과 Zod 검증 설정 |
+| `terms_url` | text | HTTPS 이용약관 URL |
+| `status` | enum-like text | `draft` \| `pending_review` \| `active` \| `suspended` |
+| `min_interval_ms` | int | 2000 이상 |
+| `approved_at` / `approved_by` | timestamptz / text nullable | 승인 감사 정보 |
+
+| crawl_site_entry_url 컬럼 | 타입 | 비고 |
+| --- | --- | --- |
+| `id` | uuid PK | |
+| `site_id` | uuid FK | 사이트 삭제 시 cascade |
+| `url` / `hostname` | text / text | 등록된 HTTPS 목록 URL과 파생 hostname |
+| `enabled` | boolean | URL 단위 중지 |
+| `last_crawled_at`, `etag`, `last_modified` | nullable | 실행 기록과 이후 조건부 요청을 위한 저장 영역 |
+
+유니크: `(site_id, url)`. 인덱스: `hostname`. 플러그인 설정과 URL은 저장·실행 전에 검증하며, HTML/공고 본문은 저장하지 않는다.
+
 ### ingestion_run
 
 | 컬럼 | 타입 | 비고 |

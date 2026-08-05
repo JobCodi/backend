@@ -371,10 +371,10 @@ base URL: `/api/v1`
                       "requiresOptIn": false, "minIntervalMs": 200 }
     },
     {
-      "id": "html-crawl", "kind": "html-crawl", "displayName": "HTML 크롤러",
+      "id": "site_9f2c", "kind": "html-crawl", "displayName": "예시 채용",
       "enabled": false,
       "disabledReason": "INGEST_HTML_CRAWL_ENABLED is not true.",
-      "compliance": { "termsUrl": null, "respectsRobotsTxt": true,
+      "compliance": { "termsUrl": "https://example.com/terms", "respectsRobotsTxt": true,
                       "requiresOptIn": true, "minIntervalMs": 2000 }
     }
   ]
@@ -384,6 +384,20 @@ base URL: `/api/v1`
 ### `POST /ingestion/runs`
 
 관리자 수동 수집. MVP에서는 `X-Admin-Token` 헤더로 보호한다.
+
+### 수집 사이트 관리자 API
+
+아래 API는 모두 `X-Admin-Token` 헤더가 필요하다. `GET /ingestion/sources`는 기존처럼 공개 상태 조회이며, 활성 `CrawlSite`의 adapter도 목록에 포함된다.
+
+```text
+GET   /ingestion/plugins
+GET   /ingestion/crawl-sites
+POST  /ingestion/crawl-sites
+PATCH /ingestion/crawl-sites/:id/status
+POST  /ingestion/crawl-sites/:id/runs
+```
+
+사이트 생성은 내장 plugin ID와 해당 plugin 설정, HTTPS terms/entry URL, 2000ms 이상의 최소 간격을 검증한다. 상태 전이는 `draft → pending_review → active → suspended`만 가능하며, 사이트별 수동 실행은 `active` 상태에서만 가능하다. `pending_review` 등 미승인 사이트의 실행 요청은 `409 Conflict`로 거절되고 수집을 시작하지 않는다.
 
 ---
 
