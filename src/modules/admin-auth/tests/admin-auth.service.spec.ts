@@ -1,8 +1,12 @@
 import { AdminAuthService } from "../admin-auth.service";
 
-const entityManager = { persistAndFlush: jest.fn() };
+const forkedRepository = { findOne: jest.fn() };
+const forkedEntityManager = {
+  getRepository: () => forkedRepository,
+  persistAndFlush: jest.fn(),
+};
+const entityManager = { fork: jest.fn(() => forkedEntityManager) };
 const repository = {
-  findOne: jest.fn(),
   getEntityManager: () => entityManager,
 };
 
@@ -21,15 +25,17 @@ const config = {
 describe("AdminAuthService", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    repository.findOne.mockResolvedValue(null);
+    forkedRepository.findOne.mockResolvedValue(null);
   });
 
-  it("bootstraps the configured administrator with a one-way password hash", async () => {
+  it("bootstraps the configured administrator through a forked EntityManager", async () => {
     const service = new AdminAuthService(repository as never, config as never);
 
     await service.onModuleInit();
 
-    expect(entityManager.persistAndFlush).toHaveBeenCalledWith(expect.objectContaining({
+    expect(entityManager.fork).toHaveBeenCalledWith({ clear: true });
+    expect(forkedRepository.findOne).toHaveBeenCalledWith({ email: "admin@jobcodi.test" });
+    expect(forkedEntityManager.persistAndFlush).toHaveBeenCalledWith(expect.objectContaining({
       email: "admin@jobcodi.test",
       passwordHash: expect.stringMatching(/^scrypt\$/),
     }));
@@ -38,8 +44,8 @@ describe("AdminAuthService", () => {
   it("issues a verifiable expiring session only for the configured administrator password", async () => {
     const service = new AdminAuthService(repository as never, config as never);
     await service.onModuleInit();
-    const savedAdmin: unknown = entityManager.persistAndFlush.mock.calls[0]?.[0];
-    repository.findOne.mockResolvedValue(savedAdmin);
+    const savedAdmin: unknown = forkedEntityManager.persistAndFlush.mock.calls[0]?.[0];
+    forkedRepository.findOne.mockResolvedValue(savedAdmin);
 
     const session = await service.login("ADMIN@JOBCODI.TEST", "correct-horse-battery-staple");
 
