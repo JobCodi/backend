@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Post } from "@nestjs/common";
+import { Body, Controller, HttpCode, HttpStatus, Param, Post } from "@nestjs/common";
 import { InjectRepository } from "@mikro-orm/nestjs";
 import type { EntityRepository } from "@mikro-orm/core";
 import { DiscoverySession } from "../sessions/entities/discovery-session.entity";
@@ -14,6 +14,7 @@ export class DiscoveryController {
   ) {}
 
   @Post(":id/turns")
+  @HttpCode(HttpStatus.OK)
   async submitTurn(@Param("id") id: string, @Body() body: unknown): Promise<unknown> {
     const session = await this.sessionRepo.findOne({ id });
     if (session === null) {
