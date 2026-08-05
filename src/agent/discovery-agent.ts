@@ -1,10 +1,9 @@
-import { Agent, buildAgent } from "@theorvane/type-chain/legacy";
 import { criteriaFromGoalInput, mergeCriteriaPatch, searchCriteriaSchema } from "../contracts/index.js";
 import type { JobQueryPort } from "../job-mcp/index.js";
 import { runFallbackTurn } from "./fallback.js";
 import { hasCredentials, loadChatModel, resolveLlmConfigFromEnv } from "./llm-provider.js";
-import { buildSystemPrompt } from "./prompts.js";
-import { createDiscoveryToolState, DiscoveryAgent } from "./tools.js";
+import { buildSessionContextMessage } from "./prompts.js";
+import { buildDiscoveryAgent, createDiscoveryToolState } from "./tools.js";
 import { DISCOVERY_SLOTS, type DiscoveryAgentInput, type DiscoveryAgentOutcome } from "./types.js";
 
 export interface DiscoveryAgentDeps {
@@ -16,18 +15,17 @@ export interface DiscoveryAgentHandle {
 }
 
 interface InvokableAgent {
-  invoke(input: { readonly messages: readonly { readonly role: "user" | "assistant"; readonly content: string }[] }): Promise<unknown>;
+  invoke(input: {
+    readonly messages: readonly { readonly role: "user" | "assistant"; readonly content: string }[];
+  }): Promise<unknown>;
 }
 
 /**
- * Creates the discovery-interview orchestrator that root `src`'s
- * `DiscoveryService` calls once per turn.
+ * Creates the discovery-interview orchestrator used by DiscoveryService.
  *
- * Every call first checks for LLM credentials (`hasCredentials`) — a
- * config-only, network-free check. Without credentials it goes straight to
- * `runFallbackTurn()`. With credentials, it builds a TypeChain legacy
- * `@Agent` via `buildAgent()` and falls back on any error or timeout past
- * `AI_TIMEOUT_MS`.
+ * LLM path construction is decorator-based only:
+ *   buildDiscoveryAgent({ model, state, jobQueryPort })
+ * which is TypeChain `buildAgent(new DiscoveryAgent(...), { model })`.
  */
 export function createDiscoveryAgent(deps: DiscoveryAgentDeps): DiscoveryAgentHandle {
   return {
@@ -39,8 +37,6 @@ export function createDiscoveryAgent(deps: DiscoveryAgentDeps): DiscoveryAgentHa
       try {
         return await withTimeout(runLlmTurn(input, deps), config.timeoutMs);
       } catch {
-        // Provider error, timeout, or malformed tool output: fall back to
-        // the fixed flow rather than surfacing a 503 to the user.
         return runFallbackTurn(input);
       }
     },
@@ -66,20 +62,25 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T
 async function runLlmTurn(input: DiscoveryAgentInput, deps: DiscoveryAgentDeps): Promise<DiscoveryAgentOutcome> {
   const config = resolveLlmConfigFromEnv();
   const model = await loadChatModel(config);
-
   const state = createDiscoveryToolState();
-  // Per-turn system prompt (session state + mustCommit) is applied through
-  // TypeChain @Agent metadata on a thin subclass so buildAgent stays the
-  // only LangChain composition path.
-  class TurnDiscoveryAgent extends DiscoveryAgent {}
-  Agent({ systemPrompt: buildSystemPrompt(input) })(TurnDiscoveryAgent);
 
-  const agent = await buildAgent(new TurnDiscoveryAgent(state, deps.jobQueryPort), { model });
+  const agent = await buildDiscoveryAgent({
+    model,
+    state,
+    jobQueryPort: deps.jobQueryPort,
+  });
   if (!isInvokableAgent(agent)) {
     throw new TypeError("TypeChain buildAgent did not return an invokable agent");
   }
-  await agent.invoke({ messages: [...buildMessages(input)] });
 
+  await agent.invoke({ messages: [...buildMessages(input)] });
+  return outcomeFromState(input, state);
+}
+
+function outcomeFromState(
+  input: DiscoveryAgentInput,
+  state: ReturnType<typeof createDiscoveryToolState>,
+): DiscoveryAgentOutcome {
   if (state.committed !== null) {
     const parsed = searchCriteriaSchema.safeParse(state.committed.criteria);
     const criteria = parsed.success
@@ -127,7 +128,9 @@ function isInvokableAgent(value: unknown): value is InvokableAgent {
 function buildMessages(
   input: DiscoveryAgentInput,
 ): readonly { readonly role: "user" | "assistant"; readonly content: string }[] {
-  const messages: { role: "user" | "assistant"; content: string }[] = [];
+  const messages: { role: "user" | "assistant"; content: string }[] = [
+    { role: "user", content: buildSessionContextMessage(input) },
+  ];
   for (const turn of input.history) {
     messages.push({ role: "assistant", content: turn.question });
     messages.push({ role: "user", content: turn.answer });

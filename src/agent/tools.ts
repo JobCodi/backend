@@ -1,4 +1,4 @@
-import { Agent, Tool } from "@theorvane/type-chain/legacy";
+import { Agent, Tool, buildAgent } from "@theorvane/type-chain/legacy";
 import { z } from "zod";
 import {
   criteriaPatchSchema,
@@ -11,16 +11,17 @@ import {
   type TaxonomyKind,
 } from "../contracts/index.js";
 import type { JobQueryPort } from "../job-mcp/index.js";
+import { DISCOVERY_AGENT_SYSTEM_PROMPT } from "./prompts.js";
 import { DISCOVERY_SLOTS, type DiscoverySlot, type TurnChoice } from "./types.js";
 
 /**
- * TypeChain legacy `@Agent` + `@Tool` declaration for the real-LLM discovery
- * interview. Tool methods mutate a shared `DiscoveryToolState` because
- * TypeChain has no runtime persistence of its own.
+ * TypeChain legacy decorator agent for the real-LLM discovery interview.
  *
- * `count_jobs` / `list_taxonomy` are in-process TypeChain tools over
- * `JobQueryPort`. The external MCP surface still lives on `JobMcpServer`;
- * conversation-design.md §5 only exposes these two read tools to discovery.
+ * Creation path is intentionally one-liner at the call site:
+ *   await buildAgent(new DiscoveryAgent(state, jobQueryPort), { model })
+ *
+ * Tool methods mutate a shared `DiscoveryToolState` because TypeChain has no
+ * runtime persistence of its own.
  */
 const recordAnswerInput = z.object({
   slot: z.enum(DISCOVERY_SLOTS),
@@ -54,11 +55,9 @@ export function createDiscoveryToolState(): DiscoveryToolState {
   return { recordedPatch: {}, recordedSlots: [], askedQuestion: null, committed: null };
 }
 
-/** Base prompt kept on the class so `@Agent` metadata is always present. */
-export const DISCOVERY_AGENT_BASE_PROMPT =
-  "당신은 JobCodi의 채용 조건 발견(Discovery) 대화 에이전트입니다. 검색 조건을 좁히는 질문만 합니다.";
+export const DISCOVERY_AGENT_BASE_PROMPT = DISCOVERY_AGENT_SYSTEM_PROMPT;
 
-@Agent({ systemPrompt: DISCOVERY_AGENT_BASE_PROMPT })
+@Agent({ systemPrompt: DISCOVERY_AGENT_SYSTEM_PROMPT })
 export class DiscoveryAgent {
   readonly #state: DiscoveryToolState;
   readonly #jobQueryPort: JobQueryPort;
@@ -127,5 +126,21 @@ export class DiscoveryAgent {
   }
 }
 
-/** @deprecated Prefer DiscoveryAgent. Kept as a type alias for temporary import stability. */
+export interface BuildDiscoveryAgentOptions {
+  readonly model: unknown;
+  readonly state: DiscoveryToolState;
+  readonly jobQueryPort: JobQueryPort;
+}
+
+/**
+ * Explicit decorator-based agent construction.
+ * Uses only the `@Agent`/`@Tool` metadata on `DiscoveryAgent`.
+ */
+export async function buildDiscoveryAgent(options: BuildDiscoveryAgentOptions): Promise<unknown> {
+  return buildAgent(new DiscoveryAgent(options.state, options.jobQueryPort), {
+    model: options.model,
+  });
+}
+
+/** @deprecated Prefer DiscoveryAgent. */
 export { DiscoveryAgent as DiscoveryTools };

@@ -6,8 +6,15 @@ export { createDiscoveryAgent, type DiscoveryAgentDeps, type DiscoveryAgentHandl
 export {
   DiscoveryAgent,
   DiscoveryTools,
+  buildDiscoveryAgent,
   createDiscoveryToolState,
   DISCOVERY_AGENT_BASE_PROMPT,
+  type BuildDiscoveryAgentOptions,
   type DiscoveryToolState,
 } from "./tools.js";
-export { buildSystemPrompt } from "./prompts.js";
+export {
+  DISCOVERY_AGENT_SYSTEM_PROMPT,
+  buildSessionContextMessage,
+  buildSystemPrompt,
+  sessionContext,
+} from "./prompts.js";
