@@ -1,6 +1,8 @@
-import type { BuiltinCrawlPlugin, BuiltinCrawlPluginDescriptor } from "./builtin-crawl-plugin.js";
-import { genericStaticListPlugin } from "./generic-static-list.plugin.js";
+import { Injectable } from "@nestjs/common";
+import type { BuiltinCrawlPlugin, BuiltinCrawlPluginDescriptor } from "./builtin-crawl-plugin";
+import { genericStaticListPlugin } from "./generic-static-list.plugin";
 
+@Injectable()
 export class BuiltinCrawlPluginRegistry {
   private readonly plugins = new Map<string, BuiltinCrawlPlugin<unknown>>([
     [genericStaticListPlugin.id, genericStaticListPlugin],
