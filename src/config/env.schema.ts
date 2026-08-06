@@ -41,6 +41,9 @@ export const envSchema = z.object({
   ADMIN_BOOTSTRAP_PASSWORD: z.string().optional().default(""),
   ADMIN_SESSION_SECRET: z.string().optional().default(""),
   ADMIN_SESSION_TTL_SECONDS: z.coerce.number().int().min(300).max(86_400).default(3_600),
+
+  USER_SESSION_SECRET: z.string().optional().default(""),
+  USER_SESSION_TTL_SECONDS: z.coerce.number().int().min(300).max(2_592_000).default(2_592_000),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;
