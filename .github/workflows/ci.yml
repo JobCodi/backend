@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify backend
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: jobcodi
+          POSTGRES_PASSWORD: jobcodi
+          POSTGRES_DB: jobcodi
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jobcodi -d jobcodi"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://jobcodi:jobcodi@localhost:5432/jobcodi
+      INGEST_MOCK_ENABLED: "true"
+      ADMIN_BOOTSTRAP_EMAIL: ""
+      ADMIN_BOOTSTRAP_PASSWORD: ""
+      ADMIN_SESSION_SECRET: ""
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.14.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm migration:up
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm test:e2e
