@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { JobQueryPort } from "../../job-mcp/index.js";
 import type { GoalInput } from "../../contracts/index.js";
 import { createDiscoveryAgent } from "../discovery-agent.js";
+import { DISCOVERY_AGENT_SYSTEM_PROMPT, buildSystemPrompt } from "../prompts.js";
 import type { DiscoveryAgentInput } from "../types.js";
 
 const goalInput: GoalInput = {
@@ -37,6 +38,14 @@ function initialInput(): DiscoveryAgentInput {
 describe("createDiscoveryAgent — credential detection (no network in this environment)", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it("keeps a static decorator system prompt with discovery guardrails", () => {
+    expect(DISCOVERY_AGENT_SYSTEM_PROMPT).toContain("채용 조건과 무관한 대화를 유도하지 않는다.");
+    expect(DISCOVERY_AGENT_SYSTEM_PROMPT).toContain(
+      "연락처, 인증정보, 비밀번호 같은 민감정보를 요청하거나 기록하지 않는다.",
+    );
+    expect(buildSystemPrompt(initialInput())).toContain(DISCOVERY_AGENT_SYSTEM_PROMPT);
   });
 
   it("routes straight to the fallback flow when no API key is configured, without attempting a network call", async () => {

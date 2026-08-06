@@ -1,26 +1,28 @@
-import { Tool } from "@theorvane/type-chain/legacy";
+import { Agent, Tool, buildAgent } from "@theorvane/type-chain/legacy";
 import { z } from "zod";
-import { criteriaPatchSchema, searchCriteriaSchema, type CriteriaPatch, type SearchCriteria } from "../contracts/index.js";
+import {
+  criteriaPatchSchema,
+  criteriaQuerySchema,
+  searchCriteriaSchema,
+  taxonomyKindSchema,
+  type CriteriaPatch,
+  type CriteriaQuery,
+  type SearchCriteria,
+  type TaxonomyKind,
+} from "../contracts/index.js";
+import type { JobQueryPort } from "../job-mcp/index.js";
+import { DISCOVERY_AGENT_SYSTEM_PROMPT } from "./prompts.js";
 import { DISCOVERY_SLOTS, type DiscoverySlot, type TurnChoice } from "./types.js";
 
 /**
- * TypeChain `@Tool()` declarations for the real-LLM discovery agent.
+ * TypeChain legacy decorator agent for the real-LLM discovery interview.
  *
- * `record_answer` / `commit_criteria` are exactly the two tools
- * conversation-design.md §5 assigns to `src/agent`. `ask_question` is
- * an addition beyond the doc: the doc doesn't specify how the agent hands
- * back *structured* next-question data (question text + choice chips) that
- * the REST contract (`rest-api.md`) requires, so this tool gives the model
- * an explicit, schema-validated way to end a turn with a question instead
- * of us parsing free-form chat text. See the final report for this
- * deviation.
+ * Creation path is intentionally one-liner at the call site:
+ *   await buildAgent(new DiscoveryAgent(state, jobQueryPort), { model })
  *
- * Tool methods mutate a shared `DiscoveryToolState` passed in by the
- * caller — TypeChain has no runtime persistence of its own
- * (AGENTS.md "라이브러리" section), so state capture is this application's
- * responsibility.
+ * Tool methods mutate a shared `DiscoveryToolState` because TypeChain has no
+ * runtime persistence of its own.
  */
-
 const recordAnswerInput = z.object({
   slot: z.enum(DISCOVERY_SLOTS),
   patch: criteriaPatchSchema,
@@ -40,6 +42,8 @@ const commitCriteriaInput = z.object({
   rationale: z.string().min(1).max(500),
 });
 
+const listTaxonomyInput = z.object({ kind: taxonomyKindSchema });
+
 export interface DiscoveryToolState {
   recordedPatch: CriteriaPatch;
   recordedSlots: DiscoverySlot[];
@@ -51,11 +55,16 @@ export function createDiscoveryToolState(): DiscoveryToolState {
   return { recordedPatch: {}, recordedSlots: [], askedQuestion: null, committed: null };
 }
 
-export class DiscoveryTools {
-  readonly #state: DiscoveryToolState;
+export const DISCOVERY_AGENT_BASE_PROMPT = DISCOVERY_AGENT_SYSTEM_PROMPT;
 
-  constructor(state: DiscoveryToolState) {
+@Agent({ systemPrompt: DISCOVERY_AGENT_SYSTEM_PROMPT })
+export class DiscoveryAgent {
+  readonly #state: DiscoveryToolState;
+  readonly #jobQueryPort: JobQueryPort;
+
+  constructor(state: DiscoveryToolState, jobQueryPort: JobQueryPort) {
     this.#state = state;
+    this.#jobQueryPort = jobQueryPort;
   }
 
   @Tool({
@@ -95,4 +104,43 @@ export class DiscoveryTools {
     this.#state.committed = { criteria: input.criteria, rationale: input.rationale };
     return { committed: true };
   }
+
+  @Tool({
+    name: "count_jobs",
+    description: "현재 조건(CriteriaQuery)에 맞는 예상 공고 수를 센다.",
+    schema: criteriaQuerySchema,
+  })
+  async count_jobs(query: CriteriaQuery): Promise<{ readonly count: number }> {
+    const count = await this.#jobQueryPort.count(query);
+    return { count };
+  }
+
+  @Tool({
+    name: "list_taxonomy",
+    description: "유효한 직군·역할·기업규모·지역·고용형태·경력 taxonomy 코드를 조회한다.",
+    schema: listTaxonomyInput,
+  })
+  async list_taxonomy({ kind }: { readonly kind: TaxonomyKind }) {
+    const entries = await this.#jobQueryPort.taxonomy(kind);
+    return { entries };
+  }
 }
+
+export interface BuildDiscoveryAgentOptions {
+  readonly model: unknown;
+  readonly state: DiscoveryToolState;
+  readonly jobQueryPort: JobQueryPort;
+}
+
+/**
+ * Explicit decorator-based agent construction.
+ * Uses only the `@Agent`/`@Tool` metadata on `DiscoveryAgent`.
+ */
+export async function buildDiscoveryAgent(options: BuildDiscoveryAgentOptions): Promise<unknown> {
+  return buildAgent(new DiscoveryAgent(options.state, options.jobQueryPort), {
+    model: options.model,
+  });
+}
+
+/** @deprecated Prefer DiscoveryAgent. */
+export { DiscoveryAgent as DiscoveryTools };

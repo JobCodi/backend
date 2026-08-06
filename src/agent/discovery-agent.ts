@@ -1,13 +1,9 @@
-import type { StructuredToolInterface } from "@langchain/core/tools";
-import { createAgent } from "langchain";
-import { toLangChainTools } from "@theorvane/type-chain/legacy";
-import { createLangChainTools } from "@theorvane/type-mcp/langchain";
 import { criteriaFromGoalInput, mergeCriteriaPatch, searchCriteriaSchema } from "../contracts/index.js";
-import { JobMcpServer, type JobQueryPort } from "../job-mcp/index.js";
+import type { JobQueryPort } from "../job-mcp/index.js";
 import { runFallbackTurn } from "./fallback.js";
 import { hasCredentials, loadChatModel, resolveLlmConfigFromEnv } from "./llm-provider.js";
-import { buildSystemPrompt } from "./prompts.js";
-import { createDiscoveryToolState, DiscoveryTools } from "./tools.js";
+import { buildSessionContextMessage } from "./prompts.js";
+import { buildDiscoveryAgent, createDiscoveryToolState } from "./tools.js";
 import { DISCOVERY_SLOTS, type DiscoveryAgentInput, type DiscoveryAgentOutcome } from "./types.js";
 
 export interface DiscoveryAgentDeps {
@@ -18,16 +14,18 @@ export interface DiscoveryAgentHandle {
   runTurn(input: DiscoveryAgentInput): Promise<DiscoveryAgentOutcome>;
 }
 
+interface InvokableAgent {
+  invoke(input: {
+    readonly messages: readonly { readonly role: "user" | "assistant"; readonly content: string }[];
+  }): Promise<unknown>;
+}
+
 /**
- * Creates the discovery-interview orchestrator that root `src`'s
- * `DiscoveryService` calls once per turn.
+ * Creates the discovery-interview orchestrator used by DiscoveryService.
  *
- * Every call first checks for LLM credentials (`hasCredentials`) — a
- * config-only, network-free check exactly like `SourceAdapter.isEnabled()`.
- * Without credentials it goes straight to `runFallbackTurn()`, which is the
- * path this environment actually exercises. With credentials, it attempts
- * the real LangChain/TypeMCP agent and falls back on any error or a timeout
- * past `AI_TIMEOUT_MS` (conversation-design.md §8).
+ * LLM path construction is decorator-based only:
+ *   buildDiscoveryAgent({ model, state, jobQueryPort })
+ * which is TypeChain `buildAgent(new DiscoveryAgent(...), { model })`.
  */
 export function createDiscoveryAgent(deps: DiscoveryAgentDeps): DiscoveryAgentHandle {
   return {
@@ -39,10 +37,6 @@ export function createDiscoveryAgent(deps: DiscoveryAgentDeps): DiscoveryAgentHa
       try {
         return await withTimeout(runLlmTurn(input, deps), config.timeoutMs);
       } catch {
-        // Provider error, timeout, or malformed tool output: fall back to
-        // the fixed flow rather than surfacing a 503 to the user
-        // (conversation-design.md §8 — never log the underlying cause here,
-        // it may contain prompt/user-answer content).
         return runFallbackTurn(input);
       }
     },
@@ -68,27 +62,25 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T
 async function runLlmTurn(input: DiscoveryAgentInput, deps: DiscoveryAgentDeps): Promise<DiscoveryAgentOutcome> {
   const config = resolveLlmConfigFromEnv();
   const model = await loadChatModel(config);
-
   const state = createDiscoveryToolState();
-  const ownTools = (await toLangChainTools(new DiscoveryTools(state))) as readonly StructuredToolInterface[];
 
-  const mcpTools = await createLangChainTools(JobMcpServer, {
-    resolver: { resolve: () => new JobMcpServer(deps.jobQueryPort) },
-  });
-  // conversation-design.md §5: only count_jobs/list_taxonomy are exposed to
-  // the discovery agent — search_jobs/get_job stay MCP-only.
-  const allowedMcpTools = mcpTools.filter(
-    (tool) => tool.name === "count_jobs" || tool.name === "list_taxonomy",
-  );
-
-  const agent = createAgent({
+  const agent = await buildDiscoveryAgent({
     model,
-    tools: [...ownTools, ...allowedMcpTools],
-    systemPrompt: buildSystemPrompt(input),
+    state,
+    jobQueryPort: deps.jobQueryPort,
   });
+  if (!isInvokableAgent(agent)) {
+    throw new TypeError("TypeChain buildAgent did not return an invokable agent");
+  }
 
   await agent.invoke({ messages: [...buildMessages(input)] });
+  return outcomeFromState(input, state);
+}
 
+function outcomeFromState(
+  input: DiscoveryAgentInput,
+  state: ReturnType<typeof createDiscoveryToolState>,
+): DiscoveryAgentOutcome {
   if (state.committed !== null) {
     const parsed = searchCriteriaSchema.safeParse(state.committed.criteria);
     const criteria = parsed.success
@@ -129,10 +121,16 @@ async function runLlmTurn(input: DiscoveryAgentInput, deps: DiscoveryAgentDeps):
   throw new Error("discovery agent did not call ask_question or commit_criteria");
 }
 
+function isInvokableAgent(value: unknown): value is InvokableAgent {
+  return typeof value === "object" && value !== null && "invoke" in value && typeof value.invoke === "function";
+}
+
 function buildMessages(
   input: DiscoveryAgentInput,
 ): readonly { readonly role: "user" | "assistant"; readonly content: string }[] {
-  const messages: { role: "user" | "assistant"; content: string }[] = [];
+  const messages: { role: "user" | "assistant"; content: string }[] = [
+    { role: "user", content: buildSessionContextMessage(input) },
+  ];
   for (const turn of input.history) {
     messages.push({ role: "assistant", content: turn.question });
     messages.push({ role: "user", content: turn.answer });
