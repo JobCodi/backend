@@ -39,14 +39,9 @@ export const DISCOVERY_AGENT_SYSTEM_PROMPT = [
   "- 사용자 메시지의 세션 상태 JSON에 mustCommit=true이면 반드시 commit_criteria를 호출한다.",
 ].join("\n");
 
-/** @deprecated Prefer DISCOVERY_AGENT_SYSTEM_PROMPT. */
+/** @deprecated Use DISCOVERY_AGENT_SYSTEM_PROMPT directly */
 export function buildSystemPrompt(input: DiscoveryAgentInput): string {
-  return [
-    DISCOVERY_AGENT_SYSTEM_PROMPT,
-    "",
-    "현재 세션 상태 (JSON):",
-    JSON.stringify(sessionContext(input)),
-  ].join("\n");
+  return DISCOVERY_AGENT_SYSTEM_PROMPT;
 }
 
 export function sessionContext(input: DiscoveryAgentInput): Readonly<{
@@ -54,6 +49,7 @@ export function sessionContext(input: DiscoveryAgentInput): Readonly<{
   turnIndex: number;
   filledSlots: DiscoveryAgentInput["filledSlots"];
   criteriaDraft: DiscoveryAgentInput["criteriaDraft"];
+  criteriaSources: DiscoveryAgentInput["criteriaSources"];
   mustCommit: boolean;
 }> {
   return {
@@ -61,17 +57,21 @@ export function sessionContext(input: DiscoveryAgentInput): Readonly<{
     turnIndex: input.turnIndex,
     filledSlots: input.filledSlots,
     criteriaDraft: input.criteriaDraft,
+    criteriaSources: input.criteriaSources,
     mustCommit: input.mustCommit,
   };
 }
 
 export function buildSessionContextMessage(input: DiscoveryAgentInput): string {
+  const ctx = sessionContext(input);
   const lines = [
-    "현재 세션 상태(JSON)입니다. 이 상태를 기준으로 도구를 호출하세요.",
-    JSON.stringify(sessionContext(input)),
+    "현재 세션 상태(JSON)입니다:",
+    JSON.stringify(ctx, null, 2),
   ];
+
   if (input.mustCommit) {
-    lines.push("이번 턴은 서버가 지정한 마지막 턴입니다. 반드시 commit_criteria를 호출해 조건을 확정하세요.");
+    lines.push("⚠️ mustCommit=true: commit_criteria를 반드시 호출하세요.");
   }
+
   return lines.join("\n");
 }
