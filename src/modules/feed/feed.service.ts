@@ -10,6 +10,7 @@ import { JobsService } from "../jobs/jobs.service";
 import { IngestionService, MIN_RESIDENT_POSTINGS_BEFORE_FETCH } from "../ingestion/ingestion.service";
 import { JobFeed } from "./entities/job-feed.entity";
 import { JobFeedItem } from "./entities/job-feed-item.entity";
+import { UserJobPreference } from "../job-preferences/entities/user-job-preference.entity";
 import { decodeRankCursor, encodeRankCursor } from "../../common/utils/cursor.util";
 
 export interface GetFeedPage {
@@ -17,6 +18,7 @@ export interface GetFeedPage {
   readonly limit: number;
   readonly sort: FeedSort;
   readonly minScore: number;
+  readonly preference: "all" | "saved";
 }
 
 export type FeedResponse =
@@ -49,6 +51,7 @@ export class FeedService {
   constructor(
     @InjectRepository(JobFeed) private readonly feedRepo: EntityRepository<JobFeed>,
     @InjectRepository(JobFeedItem) private readonly itemRepo: EntityRepository<JobFeedItem>,
+    @InjectRepository(UserJobPreference) private readonly preferenceRepo: EntityRepository<UserJobPreference>,
     @InjectRepository(DiscoverySession) private readonly sessionRepo: EntityRepository<DiscoverySession>,
     private readonly jobsService: JobsService,
     private readonly ingestionService: IngestionService,
@@ -223,7 +226,7 @@ export class FeedService {
     }
   }
 
-  async getFeed(sessionId: string, page: GetFeedPage): Promise<FeedResponse | null> {
+  async getFeed(sessionId: string, page: GetFeedPage, userId: string | null = null): Promise<FeedResponse | null> {
     const feed = await this.feedRepo.findOne({ session: sessionId }, { orderBy: { createdAt: "desc" }, populate: ["criteria"] });
     if (feed === null) {
       return null;
@@ -245,10 +248,29 @@ export class FeedService {
 
     const offset = decodeRankCursor(page.cursor);
     const orderBy = orderByForSort(page.sort);
-    const [items, total] = await this.itemRepo.findAndCount(
+    const allItems = await this.itemRepo.find(
       { feed: feed.id, score: { $gte: page.minScore } },
-      { orderBy, limit: page.limit, offset, populate: ["posting"] },
+      { orderBy, populate: ["posting"] },
     );
+    const preferenceByJobId = new Map<string, "saved" | "excluded">();
+    if (userId !== null && allItems.length > 0) {
+      const preferences = await this.preferenceRepo.find(
+        { userId, job: { $in: allItems.map((item) => item.posting.id) } },
+        { populate: ["job"] },
+      );
+      for (const preference of preferences) {
+        if (preference.job !== null) {
+          preferenceByJobId.set(preference.job.id, preference.preference);
+        }
+      }
+    }
+
+    const matchingItems = allItems.filter((item) => {
+      const preference = preferenceByJobId.get(item.posting.id) ?? "none";
+      return page.preference === "saved" ? preference === "saved" : preference !== "excluded";
+    });
+    const total = matchingItems.length;
+    const items = matchingItems.slice(offset, offset + page.limit);
 
     const dedupeKeys = items.map((item) => item.posting.dedupeKey);
     const relatedPostings = await this.jobsService.findByDedupeKeys(dedupeKeys);
@@ -268,6 +290,7 @@ export class FeedService {
         rank: item.rank,
         score: item.score,
         reasons: item.reasons as MatchReason[],
+        preference: preferenceByJobId.get(item.posting.id) ?? "none",
         posting: this.jobsService.toDto(item.posting, alsoFoundOn),
       };
     });
@@ -278,7 +301,7 @@ export class FeedService {
       feedId: feed.id,
       criteriaVersion: feed.criteria.version,
       generatedAt: feed.generatedAt !== null ? feed.generatedAt.toISOString() : new Date().toISOString(),
-      totalCount: feed.totalCount,
+      totalCount: total,
       sourceSummary: (feed.sourceSummary as SourceSummaryEntry[]) ?? [],
       items: dtoItems,
       nextCursor: hasMore ? encodeRankCursor(offset + items.length) : null,
@@ -292,7 +315,7 @@ export class FeedService {
    * score or reasons; the detail screen needs the match reasons, so it must
    * read the session-scoped feed item rather than the bare posting.
    */
-  async getFeedItem(sessionId: string, itemId: string): Promise<JobFeedItemDto | null> {
+  async getFeedItem(sessionId: string, itemId: string, userId: string | null = null): Promise<JobFeedItemDto | null> {
     const feed = await this.feedRepo.findOne({ session: sessionId }, { orderBy: { createdAt: "desc" } });
     if (feed === null) {
       return null;
@@ -308,11 +331,16 @@ export class FeedService {
       .filter((posting) => posting.sourceId !== item.posting.sourceId)
       .map((posting) => posting.sourceId);
 
+    const preference = userId === null
+      ? "none"
+      : (await this.preferenceRepo.findOne({ userId, job: item.posting.id }))?.preference ?? "none";
+
     return {
       id: item.id,
       rank: item.rank,
       score: item.score,
       reasons: item.reasons as MatchReason[],
+      preference,
       posting: this.jobsService.toDto(item.posting, alsoFoundOn),
     };
   }
