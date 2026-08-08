@@ -41,6 +41,8 @@ export class IngestionService {
     return [
       this.jobMcp.createWork24Adapter(),
       this.jobMcp.createSaraminAdapter(),
+      this.jobMcp.createJobKoreaAdapter(),
+      this.jobMcp.createJasoseolAdapter(),
       this.jobMcp.createGreenhouseAdapter({ boards: boards.greenhouse }),
       this.jobMcp.createLeverAdapter({ companies: boards.lever }),
       this.jobMcp.createMockSeedAdapter(),
@@ -67,10 +69,12 @@ export class IngestionService {
   async collectFor(
     query: CriteriaQuery,
     trigger: "session" | "scheduled" | "manual" = "session",
-    sourceId?: string,
+    sourceIds?: readonly string[],
   ): Promise<CollectionOutcome> {
     const allAdapters = await this.buildAdapters();
-    const adapters = sourceId === undefined ? allAdapters : allAdapters.filter((adapter) => adapter.id === sourceId);
+    const adapters = sourceIds === undefined || sourceIds.length === 0
+      ? allAdapters
+      : allAdapters.filter((adapter) => sourceIds.includes(adapter.id));
     const normalizedBySource = new Map<string, readonly NormalizedPosting[]>();
     const summary: SourceSummaryEntry[] = [];
 

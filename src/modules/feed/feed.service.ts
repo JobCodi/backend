@@ -106,7 +106,7 @@ export class FeedService {
       const residentCount = await this.jobsService.count(query);
       let sourceSummary: SourceSummaryEntry[] = [];
       if (residentCount < MIN_RESIDENT_POSTINGS_BEFORE_FETCH) {
-        const collected = await this.ingestionService.collectFor(query, "session");
+        const collected = await this.ingestionService.collectFor(query, "session", criteria.selectedCrawlSites ?? []);
         sourceSummary = [...collected.sourceSummary];
         for (const [sourceId, postings] of collected.normalizedBySource) {
           await this.jobsService.upsertNormalized(sourceId, postings);

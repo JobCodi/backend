@@ -154,7 +154,7 @@ export class IngestionController {
       throw new ConflictException("Only active crawl sites can be executed.");
     }
     const query = parseOrThrow(this.contracts.criteriaQuerySchema, body.query ?? {});
-    await this.ingestionService.collectFor(query, "manual", site.sourceId);
+    await this.ingestionService.collectFor(query, "manual", [site.sourceId]);
     return { status: "accepted" };
   }
 

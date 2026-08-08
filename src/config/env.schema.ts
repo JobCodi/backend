@@ -28,6 +28,8 @@ export const envSchema = z.object({
   INGEST_SARAMIN_API_KEY: z.string().optional().default(""),
 
   INGEST_HTML_CRAWL_ENABLED: boolFromEnvString(false),
+  INGEST_JOBKOREA_CRAWL_ENABLED: boolFromEnvString(false),
+  INGEST_JASOSEOL_CRAWL_ENABLED: boolFromEnvString(false),
   INGEST_HTML_CRAWL_ALLOWLIST: z.string().optional().default(""),
   INGEST_USER_AGENT: z.string().default("JobCodiBot/0.1 (+https://jobcodi.example/bot)"),
   INGEST_MIN_INTERVAL_MS: z.coerce.number().int().positive().default(2_000),
