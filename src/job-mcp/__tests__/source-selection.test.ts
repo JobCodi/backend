@@ -11,10 +11,10 @@ describe("selected crawl sources in criteria", () => {
       regions: ["SEOUL"],
       employmentTypes: ["FULL_TIME"],
       targetStartAt: null,
-      selectedCrawlSites: ["saramin", "jobkorea"],
+      selectedCrawlSites: ["work24", "saramin", "jobkorea"],
     });
 
-    expect(criteria.selectedCrawlSites).toEqual(["saramin", "jobkorea"]);
+    expect(criteria.selectedCrawlSites).toEqual(["work24", "saramin", "jobkorea"]);
     expect(() => searchCriteriaSchema.parse(criteria)).not.toThrow();
   });
 });

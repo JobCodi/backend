@@ -14,7 +14,7 @@ export const MAX_KEYWORDS = 10;
 export const MAX_FREE_TEXT_LENGTH = 32;
 
 const freeTextSchema = z.string().trim().min(1).max(MAX_FREE_TEXT_LENGTH);
-export const CRAWL_SOURCE_IDS = ["saramin", "jobkorea", "jasoseol"] as const;
+export const CRAWL_SOURCE_IDS = ["work24", "saramin", "jobkorea", "jasoseol"] as const;
 export const crawlSourceIdSchema = z.enum(CRAWL_SOURCE_IDS);
 
 /** 1단계 목표 입력 폼. */

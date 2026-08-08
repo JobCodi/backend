@@ -25,7 +25,7 @@ export const criteriaQuerySchema = z.object({
   keywords: z.array(z.string().trim().min(1).max(32)).max(10).default([]),
   excludeKeywords: z.array(z.string().trim().min(1).max(32)).max(10).default([]),
   salaryMin: z.number().int().min(0).nullish(),
-  selectedCrawlSites: z.array(z.string()).max(3).optional(),
+  selectedCrawlSites: z.array(z.string()).max(4).optional(),
 });
 
 export type CriteriaQuery = z.infer<typeof criteriaQuerySchema>;
