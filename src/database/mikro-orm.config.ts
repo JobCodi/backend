@@ -10,6 +10,8 @@ import { IngestionRun } from "../modules/ingestion/entities/ingestion-run.entity
 import { CrawlSite } from "../modules/ingestion/entities/crawl-site.entity";
 import { CrawlSiteEntryUrl } from "../modules/ingestion/entities/crawl-site-entry-url.entity";
 import { AdminUser } from "../modules/admin-auth/entities/admin-user.entity";
+import { JobProfile } from "../modules/profiles/entities/job-profile.entity";
+import { User } from "../modules/user-auth/entities/user.entity";
 
 /**
  * Entities are listed explicitly rather than glob-discovered — the list is
@@ -27,6 +29,8 @@ export const ENTITIES = [
   CrawlSite,
   CrawlSiteEntryUrl,
   AdminUser,
+  User,
+  JobProfile,
 ];
 
 export default defineConfig({

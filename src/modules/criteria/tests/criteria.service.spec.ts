@@ -37,7 +37,7 @@ describe("CriteriaService.confirm", () => {
     const repo = makeRepo(version, session);
     const jobsService = { count: jest.fn() };
     const feedService = { beginCollection: jest.fn() };
-    const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, jobsService as never, feedService as never);
+    const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, jobsService as never, feedService as never, { activateSession: jest.fn() } as never);
 
     await expect(service.confirm(session)).rejects.toBeInstanceOf(SessionStateInvalidException);
     expect(feedService.beginCollection).not.toHaveBeenCalled();
@@ -49,7 +49,7 @@ describe("CriteriaService.confirm", () => {
     const existingFeed = { id: "feed-existing", criteria: { version: 1 } };
     repo.feedRepo.findOne.mockResolvedValue(existingFeed);
     const feedService = { startCollection: jest.fn() };
-    const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, {} as never, feedService as never);
+    const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, {} as never, feedService as never, { activateSession: jest.fn() } as never);
 
     const result = await service.confirm(session);
 
@@ -63,7 +63,7 @@ describe("CriteriaService.confirm", () => {
     const repo = makeRepo(version, session);
     const jobsService = { count: jest.fn() };
     const feedService = { startCollection: jest.fn() };
-    const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, jobsService as never, feedService as never);
+    const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, jobsService as never, feedService as never, { activateSession: jest.fn() } as never);
 
     const result = await service.confirm(session);
 
@@ -74,13 +74,27 @@ describe("CriteriaService.confirm", () => {
     expect(feedService.startCollection).toHaveBeenCalledWith(result.feedId);
     expect(result.criteriaVersion).toBe(1);
   });
+
+  it("activates the authenticated user's profile once criteria confirmation succeeds", async () => {
+    const session = makeSession("criteria_ready");
+    session.ownerUserId = "user-1";
+    const version = Object.assign(new SearchCriteriaVersion(), { version: 1, payload: {}, sources: {}, confirmedAt: null });
+    const repo = makeRepo(version, session);
+    const feedService = { startCollection: jest.fn() };
+    const profiles = { activateSession: jest.fn().mockResolvedValue(undefined) };
+    const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, {} as never, feedService as never, profiles as never);
+
+    await service.confirm(session);
+
+    expect(profiles.activateSession).toHaveBeenCalledWith(session);
+  });
 });
 
 describe("CriteriaService.patch", () => {
   it("rejects edits after collection has started", async () => {
     const base = Object.assign(new SearchCriteriaVersion(), { version: 1, payload: {}, sources: {} });
     const repo = makeRepo(base);
-    const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, {} as never, {} as never);
+    const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, {} as never, {} as never, {} as never);
 
     await expect(service.patch(makeSession("collecting"), { regions: ["BUSAN"] })).rejects.toBeInstanceOf(SessionStateInvalidException);
     expect(repo.getEntityManager().persist).not.toHaveBeenCalled();
@@ -95,7 +109,7 @@ describe("CriteriaService.patch", () => {
     const repo = makeRepo(base);
     const jobsService = { count: jest.fn().mockResolvedValue(42) };
     const feedService = { beginCollection: jest.fn() };
-    const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, jobsService as never, feedService as never);
+    const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, jobsService as never, feedService as never, { activateSession: jest.fn() } as never);
 
     const session = makeSession("criteria_ready");
     const { dto, estimatedCount } = await service.patch(session, { regions: ["BUSAN"] });
@@ -108,7 +122,7 @@ describe("CriteriaService.patch", () => {
 
   it("throws when no criteria version exists yet for the session", async () => {
     const repo = makeRepo(null);
-    const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, {} as never, {} as never);
+    const service = new CriteriaService(repo as never, makeContracts() as never, {} as never, {} as never, {} as never, {} as never);
     await expect(service.getLatestEntityOrThrow("no-such-session")).rejects.toBeInstanceOf(SessionStateInvalidException);
   });
 });

@@ -69,6 +69,13 @@ export class UserAuthService {
     return this.issueSession(user);
   }
 
+  async authenticateOptional(authorization: string | undefined): Promise<UserIdentity | null> {
+    if (authorization === undefined || authorization.trim() === "") {
+      return null;
+    }
+    return this.authenticate(authorization);
+  }
+
   async authenticate(authorization: string | undefined): Promise<UserIdentity> {
     const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
     if (token === undefined) throw new UnauthorizedException("인증 토큰이 필요합니다.");

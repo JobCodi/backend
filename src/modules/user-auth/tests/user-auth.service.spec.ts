@@ -94,6 +94,12 @@ describe("UserAuthService", () => {
     await expect(service.authenticate(undefined)).rejects.toThrow("인증 토큰이 필요합니다");
   });
 
+  it("returns null when optional authentication has no bearer token", async () => {
+    const service = new UserAuthService(repository as never, config as never);
+
+    await expect(service.authenticateOptional(undefined)).resolves.toBeNull();
+  });
+
   it("rejects authentication with invalid token", async () => {
     const service = new UserAuthService(repository as never, config as never);
 

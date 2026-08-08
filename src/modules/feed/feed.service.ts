@@ -317,6 +317,20 @@ export class FeedService {
     };
   }
 
+  async refreshForSchedule(session: DiscoverySession): Promise<void> {
+    const latestFeed = await this.feedRepo.findOne({ session: session.id }, { orderBy: { createdAt: "desc" } });
+    if (latestFeed === null || latestFeed.status === "collecting") {
+      return;
+    }
+    latestFeed.status = "collecting";
+    latestFeed.lastRefreshedAt = new Date();
+    session.status = "collecting";
+    const em = this.feedRepo.getEntityManager();
+    em.persist([latestFeed, session]);
+    await em.flush();
+    this.startCollection(latestFeed.id);
+  }
+
   /** `POST /sessions/:id/feed/refresh` — rate-limited to once per 5 minutes per session. */
   async refresh(session: DiscoverySession): Promise<{ readonly ok: true } | { readonly ok: false; readonly retryAfterMs: number }> {
     const latestFeed = await this.feedRepo.findOne({ session: session.id }, { orderBy: { createdAt: "desc" }, populate: ["criteria"] });
