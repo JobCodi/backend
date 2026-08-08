@@ -1,5 +1,4 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { Cron } from "@nestjs/schedule";
 import { InjectRepository } from "@mikro-orm/nestjs";
 import type { EntityRepository } from "@mikro-orm/core";
 import { Inject } from "@nestjs/common";
@@ -12,10 +11,8 @@ import { IngestionService } from "./ingestion.service";
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * ingestion.md §9 — daily 06:00 KST refresh: re-collect for the union of
- * confirmed criteria across sessions active in the last 7 days. This is a
- * best-effort MVP implementation (re-runs collection per session rather
- * than truly de-duplicating the query union) — see the final report.
+ * Cache refresh helper for operations. ProfileRefreshSchedulerService owns the
+ * only automatic 06:00 KST schedule because it rebuilds user-visible feeds too.
  */
 @Injectable()
 export class IngestionSchedulerService {
@@ -28,8 +25,7 @@ export class IngestionSchedulerService {
     private readonly ingestionService: IngestionService,
   ) {}
 
-  @Cron("0 6 * * *", { timeZone: "Asia/Seoul" })
-  async runDailyRefresh(): Promise<void> {
+  async refreshResidentCache(): Promise<void> {
     const since = new Date(Date.now() - SEVEN_DAYS_MS);
     const sessions = await this.sessionRepo.find({ status: "ready", updatedAt: { $gte: since } });
     this.logger.log(`Daily refresh: ${sessions.length} active session(s) in the last 7 days.`);

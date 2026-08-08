@@ -14,6 +14,8 @@ export const MAX_KEYWORDS = 10;
 export const MAX_FREE_TEXT_LENGTH = 32;
 
 const freeTextSchema = z.string().trim().min(1).max(MAX_FREE_TEXT_LENGTH);
+export const CRAWL_SOURCE_IDS = ["work24", "saramin", "jobkorea", "jasoseol"] as const;
+export const crawlSourceIdSchema = z.enum(CRAWL_SOURCE_IDS);
 
 /** 1단계 목표 입력 폼. */
 export const goalInputSchema = z
@@ -25,6 +27,8 @@ export const goalInputSchema = z
     regions: z.array(regionCodeSchema).max(18).default([]),
     employmentTypes: z.array(employmentTypeSchema).max(4).default([]),
     targetStartAt: targetStartAtSchema.nullable().default(null),
+    /** Empty is retained for pre-migration profiles and means all enabled sources. */
+    selectedCrawlSites: z.array(crawlSourceIdSchema).min(1).max(CRAWL_SOURCE_IDS.length).optional(),
   })
   .superRefine((value, ctx) => {
     for (const role of value.roles) {
@@ -77,6 +81,7 @@ export const searchCriteriaSchema = z
     excludeKeywords: z.array(freeTextSchema).max(MAX_KEYWORDS),
     salaryMin: z.number().int().min(0).max(1_000_000_000).nullable(),
     weights: criteriaWeightsSchema,
+    selectedCrawlSites: z.array(crawlSourceIdSchema).max(CRAWL_SOURCE_IDS.length).optional(),
   })
   .superRefine((value, ctx) => {
     for (const role of value.roles) {
@@ -140,6 +145,7 @@ export function criteriaFromGoalInput(goal: GoalInput): SearchCriteria {
     excludeKeywords: [],
     salaryMin: null,
     weights: DEFAULT_WEIGHTS,
+    selectedCrawlSites: goal.selectedCrawlSites ?? [],
   };
 }
 

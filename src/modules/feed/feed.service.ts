@@ -106,7 +106,7 @@ export class FeedService {
       const residentCount = await this.jobsService.count(query);
       let sourceSummary: SourceSummaryEntry[] = [];
       if (residentCount < MIN_RESIDENT_POSTINGS_BEFORE_FETCH) {
-        const collected = await this.ingestionService.collectFor(query, "session");
+        const collected = await this.ingestionService.collectFor(query, "session", criteria.selectedCrawlSites ?? []);
         sourceSummary = [...collected.sourceSummary];
         for (const [sourceId, postings] of collected.normalizedBySource) {
           await this.jobsService.upsertNormalized(sourceId, postings);
@@ -315,6 +315,20 @@ export class FeedService {
       reasons: item.reasons as MatchReason[],
       posting: this.jobsService.toDto(item.posting, alsoFoundOn),
     };
+  }
+
+  async refreshForSchedule(session: DiscoverySession): Promise<void> {
+    const latestFeed = await this.feedRepo.findOne({ session: session.id }, { orderBy: { createdAt: "desc" } });
+    if (latestFeed === null || latestFeed.status === "collecting") {
+      return;
+    }
+    latestFeed.status = "collecting";
+    latestFeed.lastRefreshedAt = new Date();
+    session.status = "collecting";
+    const em = this.feedRepo.getEntityManager();
+    em.persist([latestFeed, session]);
+    await em.flush();
+    this.startCollection(latestFeed.id);
   }
 
   /** `POST /sessions/:id/feed/refresh` — rate-limited to once per 5 minutes per session. */

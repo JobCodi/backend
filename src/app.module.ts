@@ -12,6 +12,8 @@ import { IngestionModule } from "./modules/ingestion/ingestion.module";
 import { TaxonomyModule } from "./modules/taxonomy/taxonomy.module";
 import { HealthModule } from "./modules/health/health.module";
 import { AdminAuthModule } from "./modules/admin-auth/admin-auth.module";
+import { ProfileModule } from "./modules/profiles/profile.module";
+import { UserAuthModule } from "./modules/user-auth/user-auth.module";
 
 @Module({
   imports: [
@@ -28,6 +30,8 @@ import { AdminAuthModule } from "./modules/admin-auth/admin-auth.module";
     TaxonomyModule,
     HealthModule,
     AdminAuthModule,
+    UserAuthModule,
+    ProfileModule,
   ],
 })
 export class AppModule {}

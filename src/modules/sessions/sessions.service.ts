@@ -11,6 +11,7 @@ import { DiscoverySession } from "./entities/discovery-session.entity";
 import { assertSessionNotExpired } from "./session-lifecycle.util";
 
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const PROFILE_SESSION_TTL_MS = 3650 * 24 * 60 * 60 * 1000;
 const MAX_TURNS = 5;
 
 export interface CreateSessionResult {
@@ -30,10 +31,11 @@ export class SessionsService {
     private readonly discoveryService: DiscoveryService,
   ) {}
 
-  async createSession(goalInputRaw: unknown): Promise<CreateSessionResult> {
+  async createSession(goalInputRaw: unknown, ownerUserId: string | null = null): Promise<CreateSessionResult> {
     const goalInput = parseOrThrow(this.contracts.goalInputSchema, goalInputRaw);
 
-    const session = new DiscoverySession(new Date(Date.now() + SESSION_TTL_MS));
+    const session = new DiscoverySession(new Date(Date.now() + (ownerUserId === null ? SESSION_TTL_MS : PROFILE_SESSION_TTL_MS)));
+    session.ownerUserId = ownerUserId;
     session.goalInput = goalInput;
     this.sessionRepo.getEntityManager().persist(session);
     await this.sessionRepo.getEntityManager().flush();

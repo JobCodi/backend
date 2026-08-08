@@ -12,6 +12,7 @@ import { FeedService } from "../feed/feed.service";
 import { parseOrThrow } from "../../common/utils/validate.util";
 import { SessionStateInvalidException } from "../../common/exceptions/domain.exception";
 import { assertSessionStatus } from "../sessions/session-lifecycle.util";
+import { ProfileService } from "../profiles/profile.service";
 import { SearchCriteriaVersion } from "./entities/search-criteria-version.entity";
 
 export interface CriteriaResponseDto {
@@ -30,6 +31,7 @@ export class CriteriaService {
     @Inject(JOB_MCP) private readonly jobMcp: JobMcpModule,
     private readonly jobsService: JobsService,
     private readonly feedService: FeedService,
+    private readonly profiles: ProfileService,
   ) {}
 
   /** Called by `DiscoveryService` once the interview commits (turn 5, or an early `commit_criteria`). */
@@ -136,6 +138,7 @@ export class CriteriaService {
     });
 
     if (result.shouldStart) {
+      await this.profiles.activateSession(result.feed.session);
       this.feedService.startCollection(result.feed.id);
     }
     return { feedId: result.feed.id, criteriaVersion: result.feed.criteria.version };

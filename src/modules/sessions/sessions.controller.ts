@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Post } from "@nestjs/common";
+import { UserAuthService } from "../user-auth/user-auth.service";
 import { SessionsService } from "./sessions.service";
 
 interface CreateSessionRequest {
@@ -7,12 +8,19 @@ interface CreateSessionRequest {
 
 @Controller("sessions")
 export class SessionsController {
-  constructor(private readonly sessionsService: SessionsService) {}
+  constructor(
+    private readonly sessionsService: SessionsService,
+    private readonly userAuthService: UserAuthService,
+  ) {}
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  async createSession(@Body() body: CreateSessionRequest): Promise<unknown> {
-    const result = await this.sessionsService.createSession(body?.goalInput);
+  async createSession(
+    @Body() body: CreateSessionRequest,
+    @Headers("authorization") authorization: string | undefined,
+  ): Promise<unknown> {
+    const user = await this.userAuthService.authenticateOptional(authorization);
+    const result = await this.sessionsService.createSession(body?.goalInput, user?.id ?? null);
     return {
       sessionId: result.sessionId,
       status: result.status,

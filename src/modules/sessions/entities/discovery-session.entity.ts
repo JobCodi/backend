@@ -24,6 +24,10 @@ export class DiscoverySession {
   @Property({ type: "json", columnType: "jsonb" })
   goalInput!: unknown;
 
+  /** Owner ID exists only for authenticated profile sessions; anonymous flows remain unowned. */
+  @Property({ type: "string", length: 36, nullable: true })
+  ownerUserId: string | null = null;
+
   @Property({ type: "integer" })
   turnIndex = 0;
 
