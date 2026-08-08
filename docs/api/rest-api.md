@@ -292,6 +292,9 @@ base URL: `/api/v1`
 | `limit` | 20 | 최대 50 |
 | `sort` | `score` | `score` \| `recent` \| `deadline` |
 | `minScore` | 0 | 이 점수 미만 제외 |
+| `preference` | `all` | `all` \| `saved`. 인증 사용자의 `all` 피드는 제외한 공고를 숨기며, `saved`는 저장 공고만 반환 |
+
+`Authorization: Bearer <token>`은 선택 사항이다. 헤더가 없으면 기존 공개 피드와 동일하게 동작하고, 제공한 토큰이 유효하지 않으면 401이다. 인증된 응답의 각 피드 항목에는 로그인 사용자의 `preference` (`saved` \| `excluded` \| `none`)가 포함된다.
 
 ### `GET /sessions/:id/feed/:itemId`
 
@@ -323,6 +326,16 @@ base URL: `/api/v1`
 ```
 
 > **공고 본문은 반환하지 않는다.** 메타데이터와 원문 링크만 제공한다. 근거는 [ingestion.md](../architecture/ingestion.md#5-저장-및-재노출-정책).
+
+### `PUT /jobs/:jobId/preference`
+
+인증이 필요하다. 사용자별 공고 상태를 멱등적으로 저장한다.
+
+```json
+{ "preference": "saved" }
+```
+
+`preference`는 `saved`, `excluded`, `none` 중 하나이며, `none`은 저장 행을 삭제한다. 응답은 `{ "jobId": "...", "preference": "saved" }` 형태다.
 
 ---
 

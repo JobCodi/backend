@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { jobPreferenceSchema } from "./job-preference.js";
 import {
   companySizeSchema,
   employmentTypeSchema,
@@ -139,6 +140,7 @@ export const jobFeedItemSchema = z.object({
   rank: z.number().int().min(1),
   score: z.number().int().min(0).max(100),
   reasons: z.array(matchReasonSchema).min(1),
+  preference: jobPreferenceSchema,
   posting: jobPostingSchema,
 });
 
