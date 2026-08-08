@@ -79,6 +79,9 @@ export class JobsService {
     if (query.employmentTypes.length > 0) {
       conditions.push({ employmentType: { $in: [...query.employmentTypes] } });
     }
+    if (query.selectedCrawlSites !== undefined && query.selectedCrawlSites.length > 0) {
+      conditions.push({ sourceId: { $in: [...query.selectedCrawlSites] } });
+    }
     if (query.roles.length > 0) {
       conditions.push({ roles: { $overlap: [...query.roles] } } as FilterQuery<JobPosting>);
     }

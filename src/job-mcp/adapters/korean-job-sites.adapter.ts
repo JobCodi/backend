@@ -12,6 +12,10 @@ function asText(value: string | undefined): string | null {
   return text.length > 0 ? text : null;
 }
 
+function databaseText(value: string): string {
+  return value.length <= 128 ? value : value.slice(0, 128);
+}
+
 async function fetchHtml(url: string, ctx: FetchContext, fetchImpl: FetchLike): Promise<{ readonly html: string } | { readonly error: IngestionError }> {
   try {
     const response = await fetchImpl(url, { signal: ctx.signal, headers: { Accept: "text/html", "User-Agent": ctx.userAgent } });
@@ -36,7 +40,7 @@ function jobKoreaPosting(row: CheerioAPI, max: number): RawPosting[] {
     const url = new URL(href, "https://www.jobkorea.co.kr").toString();
     const key = /GI_Read\/(\d+)/.exec(url)?.[1] ?? url;
     const detail = asText(container.text()) ?? "";
-    postings.push({ sourceKey: key, title, companyName: company, url, regionText: detail, employmentTypeText: null, experienceText: detail, salaryText: null, jobCategoryText: detail, employeeCount: null, isPublicSector: false, isForeignCompany: false, postedAt: null, closesAt: null, extractableText: `${title} ${company} ${detail}` });
+    postings.push({ sourceKey: key, title, companyName: company, url, regionText: databaseText(detail), employmentTypeText: null, experienceText: detail, salaryText: null, jobCategoryText: detail, employeeCount: null, isPublicSector: false, isForeignCompany: false, postedAt: null, closesAt: null, extractableText: `${title} ${company} ${detail}` });
   });
   return postings;
 }
@@ -79,7 +83,7 @@ export function createJasoseolAdapter(options: { readonly fetchImpl?: FetchLike 
         const card = link.closest("article, li, div"); const text = asText(card.text()) ?? "";
         const company = asText(card.find("[class*='company']").first().text()) ?? title.split(" ")[0] ?? "자소설닷컴 공고";
         const absolute = new URL(href, url).toString();
-        postings.push({ sourceKey: absolute, title, companyName: company, url: absolute, regionText: text, employmentTypeText: null, experienceText: text, salaryText: null, jobCategoryText: text, employeeCount: null, isPublicSector: false, isForeignCompany: false, postedAt: null, closesAt: null, extractableText: `${title} ${company} ${text}` });
+        postings.push({ sourceKey: absolute, title, companyName: company, url: absolute, regionText: databaseText(text), employmentTypeText: null, experienceText: text, salaryText: null, jobCategoryText: text, employeeCount: null, isPublicSector: false, isForeignCompany: false, postedAt: null, closesAt: null, extractableText: `${title} ${company} ${text}` });
       });
       return { postings, errors: [] };
     },

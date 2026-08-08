@@ -15,10 +15,11 @@ describe("JobKorea opt-in adapter", () => {
   it("normalizes public listing rows only when opted in", async () => {
     vi.stubEnv("INGEST_JOBKOREA_CRAWL_ENABLED", "true");
     const adapter = createJobKoreaAdapter({ fetchImpl: vi.fn().mockResolvedValue(new Response(`
-      <table><tr><td class="tplCo"><a>잡코디</a></td><td><a class="link normalLog" href="/Recruit/GI_Read/123">백엔드 개발자</a></td></tr></table>
+      <table><tr><td class="tplCo"><a>잡코디</a></td><td><a class="link normalLog" href="/Recruit/GI_Read/123">백엔드 개발자</a>${"긴 목록 설명 ".repeat(30)}</td></tr></table>
     `)) as never });
     const result = await adapter.search(query, context);
     expect(result.errors).toEqual([]);
     expect(result.postings).toEqual([expect.objectContaining({ sourceKey: "123", companyName: "잡코디", title: "백엔드 개발자" })]);
+    expect(result.postings[0]?.regionText?.length ?? 0).toBeLessThanOrEqual(128);
   });
 });
