@@ -105,6 +105,20 @@ ingestion_run >─────────────────────�
 유니크: `(source_id, source_key)`
 인덱스: `(dedupe_key)`, `(status, closes_at)`, `(job_family, region_code, company_size)`, GIN on `tech_stack`, GIN on `keywords`
 
+### user_job_preference
+
+인증 사용자별 공고 저장/제외 상태다. 행이 없으면 `none`이다.
+
+| 컬럼 | 타입 | 비고 |
+| --- | --- | --- |
+| `id` | uuid PK | |
+| `user_id` | uuid FK | `app_user`, 삭제 시 cascade |
+| `job_id` | uuid FK | `job_posting`, 삭제 시 cascade |
+| `preference` | varchar | `saved` \| `excluded` |
+| `created_at` / `updated_at` | timestamptz | |
+
+유니크: `(user_id, job_id)`. 인덱스: `(user_id, preference)`.
+
 ### job_feed / job_feed_item
 
 | job_feed | 타입 | 비고 |
