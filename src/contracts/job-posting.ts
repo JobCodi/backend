@@ -139,6 +139,7 @@ export const jobFeedItemSchema = z.object({
   id: z.string().uuid(),
   rank: z.number().int().min(1),
   score: z.number().int().min(0).max(100),
+  scoreBreakdown: scoreBreakdownSchema,
   reasons: z.array(matchReasonSchema).min(1),
   preference: jobPreferenceSchema,
   posting: jobPostingSchema,
