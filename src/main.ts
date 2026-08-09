@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { Logger } from "@nestjs/common";
 import { AppModule } from "./app.module";
-import { allowedFrontendOrigins } from "./config/cors.config";
+import { allowedFrontendOrigins, allowedHttpMethods } from "./config/cors.config";
 import { GlobalExceptionFilter } from "./common/filters/http-exception.filter";
 import { mountMcpIfEnabled } from "./mcp-mount.util";
 
@@ -10,7 +10,7 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, {
     cors: {
       origin: allowedFrontendOrigins(process.env["FRONTEND_ORIGIN"]),
-      methods: ["GET", "POST", "PATCH", "OPTIONS"],
+      methods: allowedHttpMethods(),
       allowedHeaders: ["Content-Type", "Authorization"],
     },
   });

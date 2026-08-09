@@ -4,6 +4,10 @@ const defaultFrontendOrigins = [
   "http://localhost:3002",
 ] as const;
 
+export function allowedHttpMethods(): string[] {
+  return ["GET", "POST", "PUT", "PATCH", "OPTIONS"];
+}
+
 export function allowedFrontendOrigins(frontendOrigin: string | undefined): string[] {
   const configuredOrigins = frontendOrigin
     ?.split(",")
