@@ -71,6 +71,7 @@ export class IngestionService {
     trigger: "session" | "scheduled" | "manual" = "session",
     sourceIds?: readonly string[],
   ): Promise<CollectionOutcome> {
+    const attemptedAt = new Date().toISOString();
     const allAdapters = await this.buildAdapters();
     const adapters = sourceIds === undefined || sourceIds.length === 0
       ? allAdapters
@@ -88,6 +89,7 @@ export class IngestionService {
             status: "skipped",
             fetched: 0,
             skipReason: adapter.disabledReason(),
+            attemptedAt,
           });
           return;
         }
@@ -133,6 +135,7 @@ export class IngestionService {
             status: errors.length === 0 ? "succeeded" : "partial",
             fetched: normalized.length,
             skipReason: null,
+            attemptedAt,
           });
         } catch (cause) {
           const message = cause instanceof Error ? cause.message : "Unknown ingestion failure.";
@@ -148,6 +151,7 @@ export class IngestionService {
             status: "failed",
             fetched: 0,
             skipReason: null,
+            attemptedAt,
           });
         } finally {
           clearTimeout(timeout);

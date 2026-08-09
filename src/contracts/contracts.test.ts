@@ -4,6 +4,7 @@ import {
   goalInputSchema,
   jobFeedItemSchema,
   searchCriteriaSchema,
+  sourceSummaryEntrySchema,
 } from "./index.js";
 
 const validGoalInput = {
@@ -122,5 +123,26 @@ describe("job aggregator contracts", () => {
     });
 
     expect(result.success).toBe(false);
+  });
+
+  it("accepts only an ISO datetime for a source collection attempt", () => {
+    const entry = {
+      sourceId: "work24",
+      kind: "official-api",
+      displayName: "고용24",
+      status: "succeeded",
+      fetched: 3,
+      skipReason: null,
+    };
+
+    expect(sourceSummaryEntrySchema.safeParse({
+      ...entry,
+      attemptedAt: "2026-08-10T01:02:03.456Z",
+    }).success).toBe(true);
+    expect(sourceSummaryEntrySchema.safeParse({
+      ...entry,
+      attemptedAt: "2026-08-10 01:02:03",
+    }).success).toBe(false);
+    expect(sourceSummaryEntrySchema.safeParse(entry).success).toBe(false);
   });
 });
