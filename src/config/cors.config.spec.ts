@@ -1,4 +1,4 @@
-import { allowedFrontendOrigins } from "./cors.config";
+import { allowedFrontendOrigins, allowedHttpMethods } from "./cors.config";
 
 describe("allowedFrontendOrigins", () => {
   it("uses the local frontend allowlist when FRONTEND_ORIGIN is unset", () => {
@@ -14,5 +14,11 @@ describe("allowedFrontendOrigins", () => {
       "https://app.jobcodi.example",
       "https://staging.jobcodi.example",
     ]);
+  });
+});
+
+describe("allowedHttpMethods", () => {
+  it("allows PUT for authenticated preference updates", () => {
+    expect(allowedHttpMethods()).toContain("PUT");
   });
 });
