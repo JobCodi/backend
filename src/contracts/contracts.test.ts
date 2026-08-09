@@ -76,6 +76,23 @@ describe("job aggregator contracts", () => {
     expect(result.success).toBe(false);
   });
 
+  it("preserves server-owned score contribution values on a feed item", () => {
+    const result = jobFeedItemSchema.safeParse({
+      id: "018f1ab2-3b5d-7c9e-8f01-123456789abd",
+      rank: 1,
+      score: 92,
+      scoreBreakdown: { techMatch: 80, roleMatch: 100, regionMatch: 60, freshness: 90, penalty: 25 },
+      reasons: [{ kind: "match", text: "직무가 일치합니다." }],
+      preference: "none",
+      posting: validPosting,
+    });
+
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.scoreBreakdown).toEqual({ techMatch: 80, roleMatch: 100, regionMatch: 60, freshness: 90, penalty: 25 });
+    }
+  });
+
   it("rejects a scored feed item without a human-readable match reason", () => {
     const result = jobFeedItemSchema.safeParse({
       id: "018f1ab2-3b5d-7c9e-8f01-123456789abd",
