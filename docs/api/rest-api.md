@@ -380,6 +380,28 @@ PATCH /applications/:id
 
 ---
 
+## 활성 프로필 변화 요약
+
+### `GET /profiles/active/daily-summary`
+
+인증된 사용자의 활성 프로필에 대해 마지막 일일 scheduler 갱신 결과를 반환한다.
+
+```json
+{
+  "summary": {
+    "refreshDate": "2026-08-09",
+    "generatedAt": "2026-08-09T06:00:10.000Z",
+    "newCount": 3,
+    "closingSoonCount": 1,
+    "removedCount": 2
+  }
+}
+```
+
+활성 프로필 또는 요약이 없으면 `{ "summary": null }`이다. summary는 scheduler refresh만 기록하며 수동 새로고침은 덮어쓰지 않는다. 인증 없음은 401이다.
+
+---
+
 ## 7. Taxonomy
 
 ### `GET /taxonomy`

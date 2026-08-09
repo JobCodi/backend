@@ -16,4 +16,20 @@ export class ProfileController {
     const user = await this.userAuthService.authenticate(authorization);
     return { profile: await this.profiles.getActiveProfile(user.id) };
   }
+
+  @Get("active/daily-summary")
+  @UseGuards(UserAuthGuard)
+  async getDailySummary(@Headers("authorization") authorization: string | undefined): Promise<unknown> {
+    const user = await this.userAuthService.authenticate(authorization);
+    const summary = await this.profiles.getDailySummary(user.id);
+    return summary === null ? { summary: null } : {
+      summary: {
+        refreshDate: summary.refreshDate,
+        generatedAt: summary.generatedAt.toISOString(),
+        newCount: summary.newCount,
+        closingSoonCount: summary.closingSoonCount,
+        removedCount: summary.removedCount,
+      },
+    };
+  }
 }

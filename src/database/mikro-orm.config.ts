@@ -14,6 +14,7 @@ import { JobProfile } from "../modules/profiles/entities/job-profile.entity";
 import { User } from "../modules/user-auth/entities/user.entity";
 import { UserJobPreference } from "../modules/job-preferences/entities/user-job-preference.entity";
 import { UserJobApplication } from "../modules/job-applications/entities/user-job-application.entity";
+import { DailyFeedSummary } from "../modules/feed/entities/daily-feed-summary.entity";
 
 /**
  * Entities are listed explicitly rather than glob-discovered — the list is
@@ -35,6 +36,7 @@ export const ENTITIES = [
   JobProfile,
   UserJobPreference,
   UserJobApplication,
+  DailyFeedSummary,
 ];
 
 export default defineConfig({

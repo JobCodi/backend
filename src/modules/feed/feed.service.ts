@@ -12,6 +12,8 @@ import { JobFeed } from "./entities/job-feed.entity";
 import { JobFeedItem } from "./entities/job-feed-item.entity";
 import { UserJobPreference } from "../job-preferences/entities/user-job-preference.entity";
 import { decodeRankCursor, encodeRankCursor } from "../../common/utils/cursor.util";
+import { calculateDailyFeedChange } from "./daily-feed-change.util";
+import { DailyFeedSummaryService } from "./daily-feed-summary.service";
 
 export interface GetFeedPage {
   readonly cursor?: string | null;
@@ -57,18 +59,19 @@ export class FeedService {
     private readonly ingestionService: IngestionService,
     @Inject(CONTRACTS) private readonly contracts: ContractsModule,
     @Inject(JOB_MCP) private readonly jobMcp: JobMcpModule,
+    private readonly dailySummaries: DailyFeedSummaryService,
   ) {}
 
   async getLatestForSession(sessionId: string): Promise<JobFeed | null> {
     return this.feedRepo.findOne({ session: sessionId }, { orderBy: { createdAt: "desc" }, populate: ["criteria"] });
   }
 
-  startCollection(feedId: string): void {
+  startCollection(feedId: string, recordDailySummary = false): void {
     if (this.scheduledFeedIds.has(feedId)) {
       return;
     }
     this.scheduledFeedIds.add(feedId);
-    void this.runCollection(feedId)
+    void this.runCollection(feedId, recordDailySummary)
       .catch((cause: unknown) => {
         this.logger.error(`Collection failed for feed ${feedId}: ${cause instanceof Error ? cause.message : "unknown error"}`);
       })
@@ -96,7 +99,7 @@ export class FeedService {
     return feed;
   }
 
-  private async runCollection(feedId: string): Promise<void> {
+  private async runCollection(feedId: string, recordDailySummary = false): Promise<void> {
     const feed = await this.feedRepo.findOne({ id: feedId }, { populate: ["session", "criteria"] });
     if (feed === null) {
       return;
@@ -188,7 +191,8 @@ export class FeedService {
       scored.sort((a, b) => b.score - a.score);
 
       const em = this.itemRepo.getEntityManager();
-      const existing = await this.itemRepo.find({ feed: feed.id });
+      const existing = await this.itemRepo.find({ feed: feed.id }, { populate: ["posting"] });
+      const previousPostingIds = existing.map((item) => item.posting.id);
       for (const item of existing) {
         em.remove(item);
       }
@@ -216,6 +220,21 @@ export class FeedService {
       feed.session.status = allFailed ? "collection_failed" : "ready";
       em.persist(feed.session);
       await em.flush();
+
+      if (recordDailySummary && feed.status === "ready" && feed.session.ownerUserId !== null) {
+        const change = calculateDailyFeedChange({
+          previousPostingIds,
+          currentPostings: scored.map(({ entity }) => ({ id: entity.id, closesAt: entity.closesAt, isRolling: entity.isRolling })),
+          now: feed.generatedAt,
+        });
+        await this.dailySummaries.upsert({
+          userId: feed.session.ownerUserId,
+          sessionId: feed.session.id,
+          refreshDate: formatKstDate(feed.generatedAt),
+          ...change,
+          generatedAt: feed.generatedAt,
+        });
+      }
     } catch (cause) {
       this.logger.error(`Collection error for feed ${feed.id}: ${cause instanceof Error ? cause.message : "unknown"}`);
       feed.status = "failed";
@@ -356,7 +375,7 @@ export class FeedService {
     const em = this.feedRepo.getEntityManager();
     em.persist([latestFeed, session]);
     await em.flush();
-    this.startCollection(latestFeed.id);
+    this.startCollection(latestFeed.id, true);
   }
 
   /** `POST /sessions/:id/feed/refresh` — rate-limited to once per 5 minutes per session. */
@@ -380,6 +399,10 @@ export class FeedService {
 
     return { ok: true };
   }
+}
+
+function formatKstDate(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 }
 
 function orderByForSort(sort: FeedSort): Record<string, unknown> {
