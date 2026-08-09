@@ -343,6 +343,7 @@ base URL: `/api/v1`
 
 ```text
 GET   /applications
+GET   /applications/reminders
 PUT   /jobs/:jobId/application
 PATCH /applications/:id
 ```
@@ -359,6 +360,14 @@ PATCH /applications/:id
   "job": { "id": "...", "title": "...", "companyName": "...", "url": "https://..." }
 }
 ```
+
+`GET /applications/reminders`는 `reviewing` 또는 `planned` 상태이며 서버 시각부터 3일 이내 마감되는 사용자 소유 공고만 `{ "reminders": [...] }`로 deadline asc 반환한다. 상시채용, 마감 완료, `applied`, `closed` 항목은 포함하지 않는다. 항목은 application id, status, closesAt 및 최소 job identity만 포함하며 note는 포함하지 않는다.
+
+| A/E/X | 사례 | 결과 |
+| --- | --- | --- |
+| A | 사용자 소유 D-3 예정 공고 | 200, reminders 목록 |
+| E | 대상 없음 | 200, `{ "reminders": [] }` |
+| X | 인증 없음 | 401 |
 
 `PATCH /applications/:id`는 `status` (`reviewing` | `planned` | `applied` | `closed`), `plannedAt`, `appliedAt`, `note`(trim, 최대 1000자)를 부분 갱신한다. `applied` 전환 때 `appliedAt`이 없으면 서버 시각을 기록하며, 이후 상태 변경에도 기존 지원일은 보존한다. 타 사용자의 항목은 404로 응답한다.
 

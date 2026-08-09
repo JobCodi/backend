@@ -27,6 +27,13 @@ export class UserJobApplicationController {
     return this.applications.listForUser(user.id);
   }
 
+  @Get("applications/reminders")
+  async reminders(@Headers("authorization") authorization: string | undefined): Promise<unknown> {
+    const user = await this.userAuthService.authenticate(authorization);
+    const reminders = await this.applications.listDeadlineReminders(user.id);
+    return { reminders };
+  }
+
   @Put("jobs/:jobId/application")
   @HttpCode(HttpStatus.OK)
   async add(@Param("jobId") jobId: string, @Headers("authorization") authorization: string | undefined): Promise<unknown> {
