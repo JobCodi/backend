@@ -59,6 +59,7 @@ describe("FeedService.getFeed preferences", () => {
       ingestionService as never,
       contracts as never,
       jobMcp as never,
+      {} as never,
     );
 
     const response = await service.getFeed(
@@ -87,6 +88,7 @@ describe("FeedService.getFeed preferences", () => {
       ingestionService as never,
       contracts as never,
       jobMcp as never,
+      {} as never,
     );
 
     const response = await service.getFeed(

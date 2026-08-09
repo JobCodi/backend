@@ -16,7 +16,7 @@ describe("ProfileService.activateSession", () => {
       findOne: jest.fn().mockResolvedValue(profile),
       getEntityManager: () => entityManager,
     };
-    const service = new ProfileService(profileRepo as never);
+    const service = new ProfileService(profileRepo as never, {} as never);
 
     await service.activateSession(makeSession("session-new", "user-1"));
 
@@ -29,7 +29,7 @@ describe("ProfileService.activateSession", () => {
       findOne: jest.fn(),
       getEntityManager: () => ({ persistAndFlush: jest.fn() }),
     };
-    const service = new ProfileService(profileRepo as never);
+    const service = new ProfileService(profileRepo as never, {} as never);
 
     await service.activateSession(makeSession("anonymous-session", null));
 
