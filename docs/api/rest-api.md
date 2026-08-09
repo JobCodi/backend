@@ -337,6 +337,38 @@ base URL: `/api/v1`
 
 `preference`는 `saved`, `excluded`, `none` 중 하나이며, `none`은 저장 행을 삭제한다. 응답은 `{ "jobId": "...", "preference": "saved" }` 형태다.
 
+### 지원 관리 API
+
+아래 endpoint는 모두 인증이 필요하다. 지원 관리 항목은 사용자·공고별로 유일하며 공고 원문, 이력서, 외부 사이트 인증 정보는 저장하지 않는다.
+
+```text
+GET   /applications
+PUT   /jobs/:jobId/application
+PATCH /applications/:id
+```
+
+`PUT /jobs/:jobId/application`은 멱등적이다. 새 항목은 `reviewing`으로 생성하고 해당 공고를 `saved`로 보장한다.
+
+```json
+{
+  "id": "application-uuid",
+  "status": "planned",
+  "plannedAt": "2026-08-12T09:00:00.000Z",
+  "appliedAt": null,
+  "note": "포트폴리오 정리 후 지원",
+  "job": { "id": "...", "title": "...", "companyName": "...", "url": "https://..." }
+}
+```
+
+`PATCH /applications/:id`는 `status` (`reviewing` | `planned` | `applied` | `closed`), `plannedAt`, `appliedAt`, `note`(trim, 최대 1000자)를 부분 갱신한다. `applied` 전환 때 `appliedAt`이 없으면 서버 시각을 기록하며, 이후 상태 변경에도 기존 지원일은 보존한다. 타 사용자의 항목은 404로 응답한다.
+
+| A/E/X | 사례 | 결과 |
+| --- | --- | --- |
+| A | 같은 job에 PUT 반복 | 같은 application을 반환, 중복 row 없음 |
+| E | 1001자 note | 400 `VALIDATION_FAILED` |
+| E | 타 사용자 id PATCH | 404 |
+| X | applied 후 planned 전환 | `appliedAt` 유지 |
+
 ---
 
 ## 7. Taxonomy

@@ -13,6 +13,7 @@ import { AdminUser } from "../modules/admin-auth/entities/admin-user.entity";
 import { JobProfile } from "../modules/profiles/entities/job-profile.entity";
 import { User } from "../modules/user-auth/entities/user.entity";
 import { UserJobPreference } from "../modules/job-preferences/entities/user-job-preference.entity";
+import { UserJobApplication } from "../modules/job-applications/entities/user-job-application.entity";
 
 /**
  * Entities are listed explicitly rather than glob-discovered — the list is
@@ -33,6 +34,7 @@ export const ENTITIES = [
   User,
   JobProfile,
   UserJobPreference,
+  UserJobApplication,
 ];
 
 export default defineConfig({

@@ -119,6 +119,22 @@ ingestion_run >─────────────────────�
 
 유니크: `(user_id, job_id)`. 인덱스: `(user_id, preference)`.
 
+### user_job_application
+
+사용자별 지원 파이프라인 항목이다. 관심 저장과 달리 지원 행동의 진행 상태를 기록하며, 공고 본문·이력서·외부 채용 사이트 인증 정보는 저장하지 않는다.
+
+| 컬럼 | 타입 | 비고 |
+| --- | --- | --- |
+| `id` | uuid PK | |
+| `user_id` | uuid | 인증 사용자 식별자 |
+| `job_id` | uuid FK | `job_posting`, 삭제 시 cascade |
+| `status` | varchar(16) | `reviewing` \| `planned` \| `applied` \| `closed` |
+| `planned_at` / `applied_at` | timestamptz nullable | 지원 예정 / 실제 지원 일시 |
+| `note` | text nullable | trim, 최대 1000자 |
+| `created_at` / `updated_at` | timestamptz | |
+
+유니크: `(user_id, job_id)`. 인덱스: `(user_id, status)`. `applied`로 바꿀 때 지원일이 없으면 서버 시각을 기록하고, 이후 상태 변경에도 보존한다.
+
 ### job_feed / job_feed_item
 
 | job_feed | 타입 | 비고 |

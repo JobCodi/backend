@@ -15,6 +15,7 @@ import { AdminAuthModule } from "./modules/admin-auth/admin-auth.module";
 import { ProfileModule } from "./modules/profiles/profile.module";
 import { UserAuthModule } from "./modules/user-auth/user-auth.module";
 import { JobPreferencesModule } from "./modules/job-preferences/job-preferences.module";
+import { JobApplicationsModule } from "./modules/job-applications/job-applications.module";
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { JobPreferencesModule } from "./modules/job-preferences/job-preferences.
     AdminAuthModule,
     UserAuthModule,
     JobPreferencesModule,
+    JobApplicationsModule,
     ProfileModule,
   ],
 })
