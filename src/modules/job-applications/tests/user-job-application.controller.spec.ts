@@ -3,6 +3,7 @@ import { UserJobApplicationController } from "../user-job-application.controller
 describe("UserJobApplicationController", () => {
   const applications = {
     listForUser: jest.fn(),
+    listDeadlineReminders: jest.fn(),
     addToBoard: jest.fn(),
     update: jest.fn(),
   };
@@ -19,6 +20,15 @@ describe("UserJobApplicationController", () => {
 
     await expect(controller.list("Bearer token")).resolves.toEqual([{ id: "application-1" }]);
     expect(applications.listForUser).toHaveBeenCalledWith("user-1");
+  });
+
+  it("lists deadline reminders only for the authenticated user", async () => {
+    const reminders = [{ id: "application-urgent", status: "planned", job: { id: "job-1" } }];
+    applications.listDeadlineReminders.mockResolvedValue(reminders);
+    const controller = new UserJobApplicationController(applications as never, userAuth as never);
+
+    await expect(controller.reminders("Bearer token")).resolves.toEqual({ reminders });
+    expect(applications.listDeadlineReminders).toHaveBeenCalledWith("user-1");
   });
 
   it("adds a job to the authenticated user's board", async () => {

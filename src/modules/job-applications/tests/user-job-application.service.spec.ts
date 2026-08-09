@@ -67,6 +67,27 @@ describe("UserJobApplicationService", () => {
     expect(application.appliedAt).toBe(appliedAt);
   });
 
+  it("returns only active applications closing within three days in deadline order", async () => {
+    const now = new Date("2026-08-09T00:00:00.000Z");
+    const reminders = [
+      { id: "application-urgent", userId: "user-1", status: "planned", job: { closesAt: new Date("2026-08-09T12:00:00.000Z") } },
+      { id: "application-soon", userId: "user-1", status: "reviewing", job: { closesAt: new Date("2026-08-11T00:00:00.000Z") } },
+    ];
+    applicationRepo.find.mockResolvedValue(reminders);
+    const service = new UserJobApplicationService(applicationRepo as never, jobsService as never, preferences as never);
+
+    await expect(service.listDeadlineReminders("user-1", now)).resolves.toBe(reminders);
+
+    expect(applicationRepo.find).toHaveBeenCalledWith(
+      {
+        userId: "user-1",
+        status: { $in: ["reviewing", "planned"] },
+        job: { closesAt: { $gt: now, $lte: new Date("2026-08-12T00:00:00.000Z") } },
+      },
+      { populate: ["job"], orderBy: { job: { closesAt: "asc" }, createdAt: "desc" } },
+    );
+  });
+
   it("does not reveal another user's application", async () => {
     applicationRepo.findOne.mockResolvedValue(null);
     const service = new UserJobApplicationService(applicationRepo as never, jobsService as never, preferences as never);

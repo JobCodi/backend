@@ -24,6 +24,18 @@ export class UserJobApplicationService {
     return this.applications.find({ userId }, { populate: ["job"], orderBy: { status: "asc", plannedAt: "asc", createdAt: "desc" } });
   }
 
+  async listDeadlineReminders(userId: string, now = new Date()): Promise<UserJobApplication[]> {
+    const deadline = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+    return this.applications.find(
+      {
+        userId,
+        status: { $in: ["reviewing", "planned"] },
+        job: { closesAt: { $gt: now, $lte: deadline } },
+      },
+      { populate: ["job"], orderBy: { job: { closesAt: "asc" }, createdAt: "desc" } },
+    );
+  }
+
   async addToBoard(userId: string, jobId: string): Promise<UserJobApplication> {
     const job = await this.jobsService.getEntityOrThrow(jobId);
     const existing = await this.applications.findOne({ userId, job: job.id }, { populate: ["job"] });
