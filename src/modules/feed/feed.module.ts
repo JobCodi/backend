@@ -9,11 +9,13 @@ import { IngestionModule } from "../ingestion/ingestion.module";
 import { FeedService } from "./feed.service";
 import { FeedController } from "./feed.controller";
 import { UserAuthModule } from "../user-auth/user-auth.module";
+import { DailyFeedSummary } from "./entities/daily-feed-summary.entity";
+import { DailyFeedSummaryService } from "./daily-feed-summary.service";
 
 @Module({
-  imports: [MikroOrmModule.forFeature([JobFeed, JobFeedItem, DiscoverySession, UserJobPreference]), JobsModule, IngestionModule, UserAuthModule],
+  imports: [MikroOrmModule.forFeature([JobFeed, JobFeedItem, DiscoverySession, UserJobPreference, DailyFeedSummary]), JobsModule, IngestionModule, UserAuthModule],
   controllers: [FeedController],
-  providers: [FeedService],
-  exports: [FeedService],
+  providers: [FeedService, DailyFeedSummaryService],
+  exports: [FeedService, DailyFeedSummaryService],
 })
 export class FeedModule {}
