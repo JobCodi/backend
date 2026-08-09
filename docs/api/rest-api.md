@@ -380,6 +380,14 @@ PATCH /applications/:id
 
 ---
 
+## 활성 프로필 조건 비교
+
+### `GET /profiles/active/criteria-comparison`
+
+인증된 사용자의 active profile에서 최신 조건과 직전 조건의 server-side 추정 공고 수를 반환한다. 활성 프로필 또는 조건이 없으면 `{ "comparison": null }`, 첫 조건 버전이면 `previous`는 `null`이다.
+
+---
+
 ## 활성 프로필 변화 요약
 
 ### `GET /profiles/active/daily-summary`
