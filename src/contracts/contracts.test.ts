@@ -82,6 +82,7 @@ describe("job aggregator contracts", () => {
       rank: 1,
       score: 92,
       reasons: [],
+      preference: "none",
       posting: validPosting,
     });
 
@@ -99,6 +100,7 @@ describe("job aggregator contracts", () => {
       rank: 1,
       score: 92,
       reasons: [{ kind: "match", text: "직무가 일치합니다." }],
+      preference: "none",
       posting: { ...validPosting, url },
     });
 

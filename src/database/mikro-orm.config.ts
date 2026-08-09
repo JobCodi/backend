@@ -12,6 +12,7 @@ import { CrawlSiteEntryUrl } from "../modules/ingestion/entities/crawl-site-entr
 import { AdminUser } from "../modules/admin-auth/entities/admin-user.entity";
 import { JobProfile } from "../modules/profiles/entities/job-profile.entity";
 import { User } from "../modules/user-auth/entities/user.entity";
+import { UserJobPreference } from "../modules/job-preferences/entities/user-job-preference.entity";
 
 /**
  * Entities are listed explicitly rather than glob-discovered — the list is
@@ -31,6 +32,7 @@ export const ENTITIES = [
   AdminUser,
   User,
   JobProfile,
+  UserJobPreference,
 ];
 
 export default defineConfig({

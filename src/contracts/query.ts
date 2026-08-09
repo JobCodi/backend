@@ -7,6 +7,7 @@ import {
 } from "./enums.js";
 import type { SearchCriteria } from "./criteria.js";
 import { jobFamilySchema, roleCodeSchema } from "./taxonomy.js";
+import { feedPreferenceSchema } from "./job-preference.js";
 
 /**
  * 공고 질의 조건.
@@ -42,6 +43,7 @@ export const pageRequestSchema = z.object({
   limit: z.number().int().min(1).max(MAX_PAGE_LIMIT).default(DEFAULT_PAGE_LIMIT),
   sort: feedSortSchema.default("score"),
   minScore: z.number().int().min(0).max(100).default(0),
+  preference: feedPreferenceSchema.default("all"),
 });
 
 export type PageRequest = z.infer<typeof pageRequestSchema>;

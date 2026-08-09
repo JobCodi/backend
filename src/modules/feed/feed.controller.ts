@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from "@nestjs/common";
+import { Controller, Get, Headers, HttpCode, HttpStatus, Param, Post, Query } from "@nestjs/common";
 import { InjectRepository } from "@mikro-orm/nestjs";
 import type { EntityRepository } from "@mikro-orm/core";
 import { Inject } from "@nestjs/common";
@@ -9,12 +9,14 @@ import { DiscoverySession } from "../sessions/entities/discovery-session.entity"
 import { SessionNotFoundException, RateLimitedException, JobNotFoundException } from "../../common/exceptions/domain.exception";
 import { assertSessionNotExpired } from "../sessions/session-lifecycle.util";
 import { FeedService } from "./feed.service";
+import { UserAuthService } from "../user-auth/user-auth.service";
 
 interface FeedQuery {
   readonly cursor?: string;
   readonly limit?: string;
   readonly sort?: string;
   readonly minScore?: string;
+  readonly preference?: string;
 }
 
 @Controller("sessions")
@@ -23,6 +25,7 @@ export class FeedController {
     private readonly feedService: FeedService,
     @InjectRepository(DiscoverySession) private readonly sessionRepo: EntityRepository<DiscoverySession>,
     @Inject(CONTRACTS) private readonly contracts: ContractsModule,
+    private readonly userAuthService: UserAuthService,
   ) {}
 
   private async getSessionOrThrow(id: string): Promise<DiscoverySession> {
@@ -35,17 +38,23 @@ export class FeedController {
   }
 
   @Get(":id/feed")
-  async getFeed(@Param("id") id: string, @Query() query: FeedQuery): Promise<unknown> {
+  async getFeed(
+    @Param("id") id: string,
+    @Query() query: FeedQuery,
+    @Headers("authorization") authorization: string | undefined,
+  ): Promise<unknown> {
     await this.getSessionOrThrow(id);
+    const user = await this.userAuthService.authenticateOptional(authorization);
 
     const page = parseOrThrow(this.contracts.pageRequestSchema, {
       cursor: query.cursor ?? null,
       limit: query.limit !== undefined ? Number(query.limit) : undefined,
       sort: query.sort,
       minScore: query.minScore !== undefined ? Number(query.minScore) : undefined,
+      preference: query.preference,
     });
 
-    const response = await this.feedService.getFeed(id, page);
+    const response = await this.feedService.getFeed(id, page, user?.id ?? null);
     if (response === null) {
       return { status: "collecting", progress: { completedSources: 0, totalSources: 0 } };
     }
@@ -53,9 +62,14 @@ export class FeedController {
   }
 
   @Get(":id/feed/:itemId")
-  async getFeedItem(@Param("id") id: string, @Param("itemId") itemId: string): Promise<unknown> {
+  async getFeedItem(
+    @Param("id") id: string,
+    @Param("itemId") itemId: string,
+    @Headers("authorization") authorization: string | undefined,
+  ): Promise<unknown> {
     await this.getSessionOrThrow(id);
-    const item = await this.feedService.getFeedItem(id, itemId);
+    const user = await this.userAuthService.authenticateOptional(authorization);
+    const item = await this.feedService.getFeedItem(id, itemId, user?.id ?? null);
     if (item === null) {
       throw new JobNotFoundException();
     }
