@@ -154,6 +154,7 @@ export const sourceSummaryEntrySchema = z.object({
   status: z.enum(["succeeded", "partial", "failed", "skipped"]),
   fetched: z.number().int().min(0),
   skipReason: z.string().nullable(),
+  attemptedAt: z.iso.datetime(),
 });
 
 export type SourceSummaryEntry = z.infer<typeof sourceSummaryEntrySchema>;

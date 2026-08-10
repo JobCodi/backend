@@ -57,4 +57,66 @@ describe("IngestionService", () => {
     expect(crawlSiteRepo.find).toHaveBeenCalledWith({ status: "active" }, { populate: ["entryUrls"] });
     expect(configuredSiteAdapterFactory.createFor).toHaveBeenCalledWith([{ id: "site-1", status: "active" }]);
   });
+
+  it("uses one collection timestamp for skipped, successful, partial, and failed source summaries", async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date("2026-08-10T01:02:03.456Z"));
+    const successful = adapter("work24");
+    const partial = {
+      ...adapter("saramin"),
+      search: async () => ({ postings: [], errors: [{ stage: "fetch" as const, message: "provider detail" }] }),
+    };
+    const failed = {
+      ...adapter("jobkorea"),
+      search: async () => { throw new Error("secret provider failure"); },
+    };
+    const skipped = {
+      ...adapter("jasoseol"),
+      isEnabled: () => false,
+      disabledReason: () => "설정에서 비활성화되었습니다.",
+    };
+    const jobMcp = {
+      createWork24Adapter: () => successful,
+      createSaraminAdapter: () => partial,
+      createJobKoreaAdapter: () => failed,
+      createJasoseolAdapter: () => skipped,
+      createGreenhouseAdapter: () => adapter("greenhouse"),
+      createLeverAdapter: () => adapter("lever"),
+      createMockSeedAdapter: () => adapter("mock-seed"),
+      normalizePosting: jest.fn(),
+      withDedupeKey: jest.fn(),
+    };
+    const entityManager = { persist: jest.fn(), flush: jest.fn() };
+    const service = new IngestionService(
+      jobMcp as never,
+      { get: () => "JobCodiBot/test" } as never,
+      { getEntityManager: () => entityManager } as never,
+      { find: jest.fn().mockImplementation(async () => {
+        jest.setSystemTime(new Date("2026-08-10T02:00:00.000Z"));
+        return [];
+      }) } as never,
+      { createFor: () => [] } as never,
+    );
+
+    try {
+      const outcome = await service.collectFor({} as never);
+
+      expect(outcome.sourceSummary).toHaveLength(7);
+      expect(outcome.sourceSummary.map((entry) => entry.attemptedAt)).toEqual(
+        Array.from({ length: 7 }, () => "2026-08-10T01:02:03.456Z"),
+      );
+      expect(outcome.sourceSummary).toEqual(expect.arrayContaining([
+        expect.objectContaining({ sourceId: "jasoseol", status: "skipped" }),
+        expect.objectContaining({ sourceId: "work24", status: "succeeded" }),
+        expect.objectContaining({ sourceId: "saramin", status: "partial" }),
+        expect.objectContaining({ sourceId: "jobkorea", status: "failed" }),
+      ]));
+      expect(outcome.sourceSummary).not.toEqual(expect.arrayContaining([
+        expect.objectContaining({ errors: expect.anything() }),
+        expect.objectContaining({ query: expect.anything() }),
+      ]));
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

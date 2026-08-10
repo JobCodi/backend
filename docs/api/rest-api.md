@@ -229,11 +229,16 @@ base URL: `/api/v1`
   "generatedAt": "2026-07-31T05:12:00Z",
   "totalCount": 143,
   "sourceSummary": [
-    { "sourceId": "work24",  "kind": "official-api", "fetched": 88, "status": "succeeded" },
-    { "sourceId": "saramin", "kind": "official-api", "fetched": 61, "status": "succeeded" },
-    { "sourceId": "greenhouse", "kind": "ats-api",   "fetched": 12, "status": "succeeded" },
+    { "sourceId": "work24", "kind": "official-api", "displayName": "고용24", "fetched": 88,
+      "status": "succeeded", "skipReason": null, "attemptedAt": "2026-07-31T05:11:40.123Z" },
+    { "sourceId": "saramin", "kind": "official-api", "displayName": "사람인", "fetched": 61,
+      "status": "succeeded", "skipReason": null, "attemptedAt": "2026-07-31T05:11:40.123Z" },
+    { "sourceId": "greenhouse", "kind": "ats-api", "displayName": "Greenhouse", "fetched": 12,
+      "status": "succeeded", "skipReason": null, "attemptedAt": "2026-07-31T05:11:40.123Z" },
     { "sourceId": "html-crawl", "kind": "html-crawl", "fetched": 0,
-      "status": "skipped", "skipReason": "HTML crawling is disabled by configuration." }
+      "displayName": "HTML crawl", "status": "skipped",
+      "skipReason": "HTML crawling is disabled by configuration.",
+      "attemptedAt": "2026-07-31T05:11:40.123Z" }
   ],
   "items": [
     {
@@ -272,6 +277,8 @@ base URL: `/api/v1`
   "hasMore": true
 }
 ```
+
+`sourceSummary[].attemptedAt`은 해당 collection이 각 소스의 실행 여부를 결정하거나 수집을 시도한 시각의 ISO 8601 UTC 문자열이다. 한 collection의 모든 소스는 같은 시각을 사용하며, `skipped` 항목에도 포함된다. 이 요약에는 내부 오류, 검색 query, 자격 증명, 원본 응답 본문을 포함하지 않는다.
 
 **200 — 실패**
 

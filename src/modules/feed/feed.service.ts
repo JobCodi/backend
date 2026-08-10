@@ -126,6 +126,7 @@ export class FeedService {
             status: "succeeded",
             fetched: residentCount,
             skipReason: null,
+            attemptedAt: new Date().toISOString(),
           },
         ];
       }
