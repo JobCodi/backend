@@ -143,4 +143,70 @@ export class CriteriaService {
     }
     return { feedId: result.feed.id, criteriaVersion: result.feed.criteria.version };
   }
+
+  async getHistory(sessionId: string): Promise<{ versions: Array<{ version: number; createdAt: Date; estimatedCount: number; payload: SearchCriteria }> }> {
+    const versions = await this.repo.find({ session: sessionId }, { orderBy: { version: 'asc' } });
+    
+    const versionsWithCounts = await Promise.all(
+      versions.map(async (version) => {
+        const criteria = this.contracts.searchCriteriaSchema.parse(version.payload);
+        const estimatedCount = await this.jobsService.count(this.contracts.queryFromCriteria(criteria));
+        return {
+          version: version.version,
+          createdAt: version.createdAt,
+          estimatedCount,
+          payload: criteria,
+        };
+      })
+    );
+
+    return { versions: versionsWithCounts };
+  }
+
+  async revert(sessionId: string, targetVersion: number): Promise<{
+    version: number;
+    revertedFrom: number;
+    revertedTo: number;
+    estimatedCount: number;
+    payload: SearchCriteria;
+  }> {
+    const allVersions = await this.repo.find({ session: sessionId }, { orderBy: { version: 'asc' } });
+    
+    if (allVersions.length === 0) {
+      throw new SessionStateInvalidException("되돌릴 조건이 없습니다.");
+    }
+
+    const target = allVersions.find(v => v.version === targetVersion);
+    if (!target) {
+      throw new SessionStateInvalidException(`버전 ${targetVersion}을(를) 찾을 수 없습니다.`);
+    }
+
+    const latest = allVersions[allVersions.length - 1];
+    if (!latest) {
+      throw new SessionStateInvalidException("조건 버전이 없습니다.");
+    }
+    const newVersionNumber = latest.version + 1;
+
+    const newVersion = new SearchCriteriaVersion();
+    newVersion.session = { id: sessionId } as DiscoverySession;
+    newVersion.version = newVersionNumber;
+    newVersion.payload = target.payload;
+    newVersion.sources = { ...(target.sources as Record<string, CriteriaOrigin>) };
+    newVersion.rationale = target.rationale;
+
+    const em = this.repo.getEntityManager();
+    em.persist(newVersion);
+    await em.flush();
+
+    const criteria = this.contracts.searchCriteriaSchema.parse(target.payload);
+    const estimatedCount = await this.jobsService.count(this.contracts.queryFromCriteria(criteria));
+
+    return {
+      version: newVersionNumber,
+      revertedFrom: latest.version,
+      revertedTo: targetVersion,
+      estimatedCount,
+      payload: criteria,
+    };
+  }
 }

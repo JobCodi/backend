@@ -43,4 +43,17 @@ export class CriteriaController {
     const { feedId, criteriaVersion } = await this.criteriaService.confirm(session);
     return { status: "collecting", feedId, criteriaVersion };
   }
+
+  @Get(":id/criteria/history")
+  async getHistory(@Param("id") id: string): Promise<unknown> {
+    await this.getSessionOrThrow(id);
+    return await this.criteriaService.getHistory(id);
+  }
+
+  @Post(":id/criteria/revert")
+  @HttpCode(HttpStatus.CREATED)
+  async revertCriteria(@Param("id") id: string, @Body() body: { targetVersion: number }): Promise<unknown> {
+    const session = await this.getSessionOrThrow(id);
+    return await this.criteriaService.revert(session.id, body.targetVersion);
+  }
 }
