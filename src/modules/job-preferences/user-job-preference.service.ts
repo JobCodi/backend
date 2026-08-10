@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@mikro-orm/nestjs";
-import type { EntityRepository } from "@mikro-orm/core";
+import type { EntityManager, EntityRepository } from "@mikro-orm/core";
 import { JobsService } from "../jobs/jobs.service";
 import { UserJobPreference } from "./entities/user-job-preference.entity";
 
@@ -18,10 +18,17 @@ export class UserJobPreferenceService {
     private readonly jobsService: JobsService,
   ) {}
 
-  async setPreference(userId: string, jobId: string, preference: JobPreferenceRequest): Promise<JobPreferenceResponse> {
+  async setPreference(
+    userId: string,
+    jobId: string,
+    preference: JobPreferenceRequest,
+    entityManager?: EntityManager,
+  ): Promise<JobPreferenceResponse> {
     const job = await this.jobsService.getEntityOrThrow(jobId);
-    const existing = await this.preferences.findOne({ userId, job: job.id });
-    const em = this.preferences.getEntityManager();
+    const em = entityManager ?? this.preferences.getEntityManager();
+    const existing = entityManager === undefined
+      ? await this.preferences.findOne({ userId, job: job.id })
+      : await entityManager.findOne(UserJobPreference, { userId, job: job.id });
 
     if (preference === "none") {
       if (existing !== null) {
