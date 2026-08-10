@@ -10,7 +10,7 @@
 - 관리자는 내장 plugin ID, plugin 설정, 이용약관 URL, 하나 이상의 HTTPS 목록 URL을 등록한다. 사용자 JavaScript·임의 명령은 받지 않는다.
 - 등록 사이트는 `draft → pending_review → active → suspended` 상태를 거치며 **`active` 상태만** adapter로 조립된다.
 - `INGEST_HTML_CRAWL_ENABLED=true`가 아니면 active 사이트도 비활성으로 보고 외부 요청을 만들지 않는다.
-- 구 전역 `INGEST_HTML_CRAWL_ALLOWLIST` adapter는 호환용으로만 남고, 새 사이트 수집 경로에는 쓰지 않는다.
+- 등록 사이트의 모든 활성 entry URL hostname이 `INGEST_HTML_CRAWL_ALLOWLIST`에 있어야 한다. allowlist는 쉼표로 구분하며 공백과 대소문자를 정규화한다. 비어 있거나 hostname 하나라도 빠지면 사이트 adapter를 비활성화한다.
 
 ## 2. SourceAdapter 인터페이스
 
@@ -52,7 +52,7 @@ export interface SourceCompliance {
 | `saramin` | `official-api` | `INGEST_SARAMIN_API_KEY` | 사람인 오픈 API. 국내 전 규모 |
 | `greenhouse` | `ats-api` | 항상 (회사 보드 slug 목록 필요) | Greenhouse를 쓰는 스타트업·외국계 공개 job board |
 | `lever` | `ats-api` | 항상 (회사 slug 목록 필요) | Lever를 쓰는 스타트업 공개 job board |
-| `site_<uuid>` | `html-crawl` | site가 `active`이고 `INGEST_HTML_CRAWL_ENABLED=true` | 관리자가 승인한 내장 플러그인 사이트의 목록 URL |
+| `site_<uuid>` | `html-crawl` | site가 `active`이고 마스터 스위치와 hostname allowlist를 모두 통과 | 관리자가 승인한 내장 플러그인 사이트의 목록 URL |
 
 ### 3.1 ATS 어댑터에 대한 메모
 
@@ -66,13 +66,14 @@ Greenhouse(`boards-api.greenhouse.io`)와 Lever(`api.lever.co`)는 **회사가 �
 
 ```text
 1. 마스터 스위치      INGEST_HTML_CRAWL_ENABLED === "true"        아니면 사이트 adapter 비활성
-2. 승인 상태          CrawlSite.status === "active"               아니면 adapter 미생성
-3. URL 경계           HTTPS·공개 hostname·자격증명 없음             아니면 저장/실행 거절
-4. 플러그인 검증      내장 plugin config와 entry URL 검증           아니면 해당 URL 스킵
-5. robots.txt        User-agent 매칭 후 entry path Disallow 아님   캐시 TTL 6시간
-6. Crawl-delay       robots.txt의 Crawl-delay ≥ 설정값이면 그걸 사용
-7. 레이트리밋         도메인별 토큰 버킷, 사이트별 최소 2초 간격
-8. User-Agent        INGEST_USER_AGENT (연락처 URL 포함)
+2. hostname allowlist 모든 활성 entry URL hostname이 설정에 포함       아니면 사이트 adapter 비활성
+3. 승인 상태          CrawlSite.status === "active"               아니면 adapter 미생성
+4. URL 경계           HTTPS·공개 hostname·자격증명 없음             아니면 저장/실행 거절
+5. 플러그인 검증      내장 plugin config와 entry URL 검증           아니면 해당 URL 스킵
+6. robots.txt        User-agent 매칭 후 entry path Disallow 아님   캐시 TTL 6시간
+7. Crawl-delay       robots.txt의 Crawl-delay ≥ 설정값이면 그걸 사용
+8. 레이트리밋         도메인별 토큰 버킷, 사이트별 최소 2초 간격
+9. User-Agent        INGEST_USER_AGENT (연락처 URL 포함)
 ```
 
 플러그인은 선언형 selector와 제한된 필드 매핑만 받는다. 로그인, CAPTCHA 우회, JavaScript 실행, 헤드리스 렌더링 및 URL 자동 확장은 지원하지 않는다.
