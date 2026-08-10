@@ -364,7 +364,16 @@ PATCH /applications/:id
   "plannedAt": "2026-08-12T09:00:00.000Z",
   "appliedAt": null,
   "note": "포트폴리오 정리 후 지원",
-  "job": { "id": "...", "title": "...", "companyName": "...", "url": "https://..." }
+  "createdAt": "2026-08-09T01:00:00.000Z",
+  "updatedAt": "2026-08-10T02:00:00.000Z",
+  "job": {
+    "id": "...",
+    "title": "...",
+    "companyName": "...",
+    "url": "https://...",
+    "closesAt": "2026-08-20T14:59:59.000Z",
+    "isRolling": false
+  }
 }
 ```
 

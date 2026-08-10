@@ -49,4 +49,23 @@ describe("UserJobPreferenceService", () => {
     expect(entityManager.persist).not.toHaveBeenCalled();
     expect(entityManager.flush).toHaveBeenCalledTimes(1);
   });
+
+  it("uses the supplied transaction entity manager for a saved preference write", async () => {
+    const transaction = {
+      findOne: jest.fn().mockResolvedValue(null),
+      persist: jest.fn(),
+      flush: jest.fn(),
+    };
+    const service = new UserJobPreferenceService(preferenceRepo as never, jobsService as never);
+
+    await service.setPreference("user-1", "job-1", "saved", transaction as never);
+
+    expect(transaction.findOne).toHaveBeenCalledWith(expect.any(Function), { userId: "user-1", job: "job-1" });
+    expect(transaction.persist).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user-1", preference: "saved", job: { id: "job-1" } }),
+    );
+    expect(transaction.flush).toHaveBeenCalledTimes(1);
+    expect(preferenceRepo.findOne).not.toHaveBeenCalled();
+    expect(entityManager.persist).not.toHaveBeenCalled();
+  });
 });
