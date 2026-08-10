@@ -98,6 +98,7 @@ pnpm dev
 | `INGEST_WORK24_API_KEY` | — | 고용24 공공데이터 API |
 | `INGEST_SARAMIN_API_KEY` | — | 사람인 오픈 API |
 | `INGEST_HTML_CRAWL_ENABLED` | `false` | 승인된 내장 플러그인 사이트 수집 마스터 스위치 |
+| `INGEST_HTML_CRAWL_ALLOWLIST` | 빈 문자열 | 등록 사이트 entry URL에 허용할 hostname CSV |
 | `ADMIN_TOKEN` | — | 사이트 등록·검토·승인·수동 실행 관리자 토큰 |
 | `MCP_HTTP_ENABLED` | `false` | 외부 MCP Streamable HTTP 엔드포인트 |
 
@@ -107,7 +108,7 @@ pnpm dev
 
 - 공식 API 어댑터(고용24, 사람인, Greenhouse/Lever)는 기존 키·설정이 있을 때만 활성화된다.
 - 사이트는 내장 플러그인(`generic-static-list` 등), 이용약관 URL, 하나 이상의 HTTPS 목록 URL을 `draft → pending_review → active` 흐름으로 등록한다. `active` 사이트만 수집한다.
-- 수집은 `INGEST_HTML_CRAWL_ENABLED=true`일 때만 가능하다. 전역 도메인 allowlist는 더 이상 실행 경로가 아니다.
+- 수집은 `INGEST_HTML_CRAWL_ENABLED=true`이고 등록 사이트의 모든 활성 entry URL hostname이 `INGEST_HTML_CRAWL_ALLOWLIST`에 있을 때만 가능하다. hostname은 공백과 대소문자를 정규화해 비교한다.
 - 각 등록 URL은 공개 hostname·robots.txt·도메인별 rate limit을 통과해야 하며, 로그인 페이지·봇 탐지 우회·UA 위장·헤드리스 브라우저 렌더링은 하지 않는다.
 - **공고 본문 전문은 저장하지 않는다.** 메타데이터·추출 키워드·원문 링크만 저장·노출한다.
 

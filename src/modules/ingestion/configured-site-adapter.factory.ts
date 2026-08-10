@@ -10,6 +10,15 @@ import type { EnvConfig } from "../../config/env.schema";
 import type { CrawlSite } from "./entities/crawl-site.entity";
 import { BuiltinCrawlPluginRegistry } from "./plugins/builtin-crawl-plugin.registry";
 
+function parseHostnameAllowlist(value: string): ReadonlySet<string> {
+  return new Set(
+    value
+      .split(",")
+      .map((hostname) => hostname.trim().toLowerCase())
+      .filter((hostname) => hostname.length > 0),
+  );
+}
+
 @Injectable()
 export class ConfiguredSiteAdapterFactory {
   constructor(
@@ -19,6 +28,7 @@ export class ConfiguredSiteAdapterFactory {
 
   createFor(sites: readonly CrawlSite[], fetchImpl: FetchLike = fetch): readonly SourceAdapter[] {
     const crawlEnabled = this.configService.get("INGEST_HTML_CRAWL_ENABLED", { infer: true });
+    const hostnameAllowlist = parseHostnameAllowlist(this.configService.get("INGEST_HTML_CRAWL_ALLOWLIST", { infer: true }));
     return sites
       .filter((site) => site.status === "active")
       .flatMap((site) => {
@@ -27,6 +37,8 @@ export class ConfiguredSiteAdapterFactory {
           return [];
         }
         const entryUrls = site.entryUrls.getItems().filter((entry) => entry.enabled);
+        const hostnamesAllowed = entryUrls.length > 0 && entryUrls.every((entry) => hostnameAllowlist.has(entry.hostname.trim().toLowerCase()));
+        const enabled = crawlEnabled && hostnamesAllowed;
         const robotsCache = new RobotsCache("JobCodiBot", fetchImpl);
         const limiter = new DomainRateLimiter(site.minIntervalMs);
         const adapter: SourceAdapter = {
@@ -34,10 +46,15 @@ export class ConfiguredSiteAdapterFactory {
           kind: "html-crawl",
           displayName: site.displayName,
           compliance: { termsUrl: site.termsUrl, respectsRobotsTxt: true, requiresOptIn: true, minIntervalMs: site.minIntervalMs },
-          isEnabled: () => crawlEnabled,
-          disabledReason: () => (crawlEnabled ? null : "INGEST_HTML_CRAWL_ENABLED is not true."),
-          search: async (_query: NormalizedQuery, ctx: FetchContext): Promise<SourceSearchResult> => {
+          isEnabled: () => enabled,
+          disabledReason: () => {
             if (!crawlEnabled) {
+              return "INGEST_HTML_CRAWL_ENABLED is not true.";
+            }
+            return hostnamesAllowed ? null : "One or more entry URL hostnames are not in INGEST_HTML_CRAWL_ALLOWLIST.";
+          },
+          search: async (_query: NormalizedQuery, ctx: FetchContext): Promise<SourceSearchResult> => {
+            if (!enabled) {
               return { postings: [], errors: [] };
             }
             const postings = [];
