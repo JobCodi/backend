@@ -30,4 +30,4 @@
 
 ## 비범위
 
-version rollback, profile 수정 lifecycle, client-side count·score 계산.
+profile 수정 lifecycle, client-side count·score 계산.
