@@ -38,6 +38,7 @@ export type FeedResponse =
     }
   | {
       readonly status: "failed";
+      readonly generatedAt: string;
       readonly error: { readonly code: "COLLECTION_FAILED"; readonly message: string };
       readonly sourceSummary: readonly SourceSummaryEntry[];
       readonly retryable: boolean;
@@ -239,6 +240,7 @@ export class FeedService {
     } catch (cause) {
       this.logger.error(`Collection error for feed ${feed.id}: ${cause instanceof Error ? cause.message : "unknown"}`);
       feed.status = "failed";
+      feed.generatedAt = new Date();
       feed.session.status = "collection_failed";
       const em = this.feedRepo.getEntityManager();
       em.persist(feed.session);
@@ -260,6 +262,7 @@ export class FeedService {
     if (feed.status === "failed") {
       return {
         status: "failed",
+        generatedAt: (feed.generatedAt ?? feed.createdAt).toISOString(),
         error: { code: "COLLECTION_FAILED", message: "채용 공고를 가져오지 못했습니다." },
         sourceSummary: (feed.sourceSummary as SourceSummaryEntry[]) ?? [],
         retryable: true,

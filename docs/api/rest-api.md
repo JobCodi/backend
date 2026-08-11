@@ -347,11 +347,14 @@ Bearer 인증이 필수이며, 현재 사용자 정보를 `{ "user": { "id", "em
 ```json
 {
   "status": "failed",
+  "generatedAt": "2026-07-31T05:12:00Z",
   "error": { "code": "COLLECTION_FAILED", "message": "채용 공고를 가져오지 못했습니다." },
   "sourceSummary": [ ],
   "retryable": true
 }
 ```
+
+실패 응답의 `generatedAt`은 수집 실패 완료 시각의 ISO 8601 UTC 문자열이다. 과거 데이터에 이 시각이 없으면 영속된 `createdAt`을 반환한다. 수집 중(`collecting`) 응답에는 이 필드가 없으며, 완료(`ready`) 응답의 기존 `generatedAt` 계약은 변경되지 않는다. 오류 객체에는 내부 프로바이더 오류를 포함하지 않는다.
 
 **쿼리 파라미터**
 
