@@ -21,4 +21,8 @@ describe("allowedHttpMethods", () => {
   it("allows PUT for authenticated preference updates", () => {
     expect(allowedHttpMethods()).toContain("PUT");
   });
+
+  it("allows DELETE for authenticated resource removal", () => {
+    expect(allowedHttpMethods()).toContain("DELETE");
+  });
 });
