@@ -47,6 +47,12 @@ export class SessionStateInvalidException extends DomainException {
   }
 }
 
+export class DuplicateEmailException extends DomainException {
+  constructor() {
+    super("CONFLICT", "이미 등록된 이메일입니다.", HttpStatus.CONFLICT);
+  }
+}
+
 export class TurnBudgetExceededException extends DomainException {
   constructor() {
     super("TURN_BUDGET_EXCEEDED", "대화 턴을 모두 사용했습니다.", HttpStatus.UNPROCESSABLE_ENTITY);

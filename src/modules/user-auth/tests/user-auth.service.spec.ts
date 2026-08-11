@@ -1,3 +1,6 @@
+import { HttpStatus, UnauthorizedException } from "@nestjs/common";
+import { DuplicateEmailException, DomainException } from "../../../common/exceptions/domain.exception";
+import { GlobalExceptionFilter } from "../../../common/filters/http-exception.filter";
 import { UserAuthService } from "../user-auth.service";
 
 const forkedRepository = { findOne: jest.fn() };
@@ -48,8 +51,63 @@ describe("UserAuthService", () => {
     const savedUser: unknown = forkedEntityManager.persistAndFlush.mock.calls[0]?.[0];
     forkedRepository.findOne.mockResolvedValue(savedUser);
 
-    await expect(service.register("user@example.com", "password456", "김철수")).rejects.toThrow(
-      "이미 등록된 이메일",
+    const error = await service.register("user@example.com", "password456", "김철수").then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+
+    expect(error).toBeInstanceOf(DomainException);
+    if (!(error instanceof DomainException)) {
+      throw new Error("중복 이메일 가입은 도메인 예외여야 합니다.");
+    }
+    expect(error.getStatus()).toBe(HttpStatus.CONFLICT);
+    expect(error.code).toBe("CONFLICT");
+
+    const response = {
+      status: jest.fn().mockReturnThis(),
+      json: jest.fn(),
+    };
+    const filter = new GlobalExceptionFilter();
+    filter.catch(
+      error,
+      {
+        switchToHttp: () => ({ getResponse: () => response }),
+      } as never,
+    );
+
+    expect(response.status).toHaveBeenCalledWith(HttpStatus.CONFLICT);
+    expect(response.json).toHaveBeenCalledWith({
+      error: { code: "CONFLICT", message: "이미 등록된 이메일입니다.", details: [] },
+    });
+  });
+
+  it("normalizes a PostgreSQL duplicate key violation during registration", async () => {
+    const service = new UserAuthService(repository as never, config as never);
+    forkedEntityManager.persistAndFlush.mockRejectedValueOnce({
+      code: "23505",
+      detail: "Key (email)=(user@example.com) already exists.",
+    });
+
+    const error = await service.register("user@example.com", "password123", "홍길동").then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+
+    expect(error).toBeInstanceOf(DuplicateEmailException);
+    if (!(error instanceof DuplicateEmailException)) {
+      throw new Error("PostgreSQL 중복 키 오류는 중복 이메일 예외여야 합니다.");
+    }
+    expect(error.getStatus()).toBe(HttpStatus.CONFLICT);
+    expect(error.code).toBe("CONFLICT");
+  });
+
+  it("rethrows an unknown persistence error unchanged during registration", async () => {
+    const service = new UserAuthService(repository as never, config as never);
+    const persistenceError = new Error("database connection lost");
+    forkedEntityManager.persistAndFlush.mockRejectedValueOnce(persistenceError);
+
+    await expect(service.register("user@example.com", "password123", "홍길동")).rejects.toBe(
+      persistenceError,
     );
   });
 
@@ -71,9 +129,32 @@ describe("UserAuthService", () => {
     const savedUser: unknown = forkedEntityManager.persistAndFlush.mock.calls[0]?.[0];
     forkedRepository.findOne.mockResolvedValue(savedUser);
 
-    await expect(service.login("user@example.com", "wrong-password")).rejects.toThrow(
-      "이메일 또는 비밀번호가 올바르지 않습니다",
+    const error = await service.login("user@example.com", "wrong-password").then(
+      () => undefined,
+      (reason: unknown) => reason,
     );
+
+    expect(error).toBeInstanceOf(UnauthorizedException);
+    if (!(error instanceof UnauthorizedException)) {
+      throw new Error("잘못된 로그인 자격 증명은 401이어야 합니다.");
+    }
+    expect(error.getStatus()).toBe(HttpStatus.UNAUTHORIZED);
+
+    const response = {
+      status: jest.fn().mockReturnThis(),
+      json: jest.fn(),
+    };
+    new GlobalExceptionFilter().catch(
+      error,
+      {
+        switchToHttp: () => ({ getResponse: () => response }),
+      } as never,
+    );
+
+    expect(response.status).toHaveBeenCalledWith(HttpStatus.UNAUTHORIZED);
+    expect(response.json).toHaveBeenCalledWith({
+      error: { code: "UNAUTHORIZED", message: "이메일 또는 비밀번호가 올바르지 않습니다.", details: [] },
+    });
   });
 
   it("authenticates with valid bearer token", async () => {

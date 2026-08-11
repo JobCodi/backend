@@ -1,7 +1,7 @@
 # REST API 명세 (v1)
 
 base URL: `/api/v1`
-인증: MVP에서는 없음. 세션 ID(UUID)가 사실상의 자격 증명이므로 추측 불가능해야 한다.
+인증은 endpoint별로 적용한다. discovery와 세션 조회는 공개이며, 세션 생성과 피드 조회는 Bearer 인증을 선택적으로 받아 개인화한다. 사용자 공고 선호, 지원 관리, 프로필 API는 Bearer 인증이 필수다.
 
 모든 요청/응답은 `application/json; charset=utf-8`.
 
@@ -22,13 +22,55 @@ base URL: `/api/v1`
 | HTTP | code 예시 | 의미 |
 | --- | --- | --- |
 | 400 | `VALIDATION_FAILED` | DTO 검증 실패. `details`에 필드별 사유 |
+| 401 | `UNAUTHORIZED` | 인증이 필요하거나 로그인 자격 증명이 올바르지 않음 |
 | 404 | `SESSION_NOT_FOUND` `JOB_NOT_FOUND` | |
-| 409 | `SESSION_STATE_INVALID` | 현재 상태에서 허용되지 않는 전이 |
+| 409 | `CONFLICT` `SESSION_STATE_INVALID` | 중복 가입 또는 현재 상태에서 허용되지 않는 전이 |
 | 422 | `TURN_BUDGET_EXCEEDED` | 5턴 초과 |
 | 429 | `RATE_LIMITED` | |
 | 503 | `AI_PROVIDER_UNAVAILABLE` `COLLECTION_FAILED` | |
 
 **오류 메시지에 프롬프트, 프로바이더 키, 사용자 답변 원문을 담지 않는다.**
+
+### 인증 규약
+
+`Authorization: Bearer <accessToken>`을 사용하는 endpoint는 다음과 같다.
+
+| 적용 범위 | 인증 방식 |
+| --- | --- |
+| discovery와 세션 조회 | 공개 |
+| `POST /sessions`, `GET /sessions/:id/feed`, `GET /sessions/:id/feed/:itemId` | 선택. 유효한 Bearer가 있으면 사용자 소유 세션 또는 선호 상태로 개인화하며, 제공한 토큰이 유효하지 않으면 401 |
+| 공고 선호, 지원 관리, 활성 프로필 API | 필수. 토큰이 없거나 유효하지 않으면 401 |
+
+### 사용자 인증
+
+#### `POST /auth/register`
+
+이메일, 비밀번호, 표시 이름으로 사용자를 만들고 로그인 세션을 발급한다. 중복 이메일은 `409 CONFLICT`이며 오류 envelope의 `error.code`도 정확히 `CONFLICT`다.
+
+```json
+{
+  "email": "user@example.com",
+  "password": "at-least-eight-characters",
+  "displayName": "홍길동"
+}
+```
+
+백엔드 원본 응답은 `accessToken`, `expiresAt`, `user`를 포함한다. `accessToken`은 Next BFF 서버에서만 소비한다. 브라우저로 보내는 BFF 응답에서는 토큰을 의도적으로 제외하고, BFF가 `HttpOnly`, `SameSite=Lax`(운영 환경에서는 `Secure`) 쿠키를 설정한다.
+
+#### `POST /auth/login`
+
+이메일과 비밀번호로 로그인한다. 백엔드 원본 응답과 BFF의 토큰 처리 규칙은 회원가입과 같다. 잘못된 이메일 또는 비밀번호는 `401 UNAUTHORIZED`다.
+
+```json
+{
+  "email": "user@example.com",
+  "password": "at-least-one-character"
+}
+```
+
+#### `GET /auth/me`
+
+Bearer 인증이 필수이며, 현재 사용자 정보를 `{ "user": { "id", "email", "displayName" } }` 형태로 반환한다. 토큰이 없거나 유효하지 않으면 401이다.
 
 ### 페이지네이션
 
