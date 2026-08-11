@@ -6,9 +6,10 @@ import { DiscoveryModule } from "../discovery/discovery.module";
 import { UserAuthModule } from "../user-auth/user-auth.module";
 import { SessionsService } from "./sessions.service";
 import { SessionsController } from "./sessions.controller";
+import { SessionAccessModule } from "./session-access.module";
 
 @Module({
-  imports: [MikroOrmModule.forFeature([DiscoverySession, DiscoveryTurn]), DiscoveryModule, UserAuthModule],
+  imports: [MikroOrmModule.forFeature([DiscoverySession, DiscoveryTurn]), DiscoveryModule, UserAuthModule, SessionAccessModule],
   controllers: [SessionsController],
   providers: [SessionsService],
   exports: [SessionsService],

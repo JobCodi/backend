@@ -1,11 +1,30 @@
 # REST API 명세 (v1)
 
 base URL: `/api/v1`
-인증은 endpoint별로 적용한다. discovery와 세션 조회는 공개이며, 세션 생성과 피드 조회는 Bearer 인증을 선택적으로 받아 개인화한다. 사용자 공고 선호, 지원 관리, 프로필 API는 Bearer 인증이 필수다.
+인증은 endpoint별로 적용한다. 익명 discovery 세션은 UUID capability로 공개이고, 인증 소유 세션은 소유자 Bearer 인증이 필수다. 세션 생성은 Bearer 인증을 선택적으로 받아 소유자를 연결한다. 사용자 공고 선호, 지원 관리, 프로필 API는 Bearer 인증이 필수다.
 
 모든 요청/응답은 `application/json; charset=utf-8`.
 
 ## 1. 공통 규약
+
+### 세션 접근과 인증
+
+`POST /sessions`는 인증 없이도 사용할 수 있다. Authorization bearer token이 유효하면 생성된 세션은 해당 사용자가 소유하고, bearer token이 없으면 익명 세션으로 생성된다. 세션 생성 요청에 잘못된 bearer token을 보내면 `401`이다.
+
+익명 세션(`ownerUserId: null`)은 기존처럼 UUID를 24시간 동안 capability로 사용하는 공개 세션이다. 아래의 세션 범위 endpoint는 bearer token 없이 접근할 수 있다.
+
+소유 세션(`ownerUserId`가 있는 세션)은 아래 모든 endpoint에 유효한 소유자 bearer token이 필요하다. bearer token이 없거나 잘못되었거나 다른 사용자의 token이면 모두 `404 SESSION_NOT_FOUND`를 반환한다. 이는 세션의 존재나 소유자를 노출하지 않기 위한 정책이다.
+
+```text
+GET   /sessions/:id
+POST  /sessions/:id/turns
+GET   /sessions/:id/criteria
+PATCH /sessions/:id/criteria
+POST  /sessions/:id/criteria/confirm
+GET   /sessions/:id/feed
+GET   /sessions/:id/feed/:itemId
+POST  /sessions/:id/feed/refresh
+```
 
 ### 오류 응답
 
@@ -37,8 +56,9 @@ base URL: `/api/v1`
 
 | 적용 범위 | 인증 방식 |
 | --- | --- |
-| discovery와 세션 조회 | 공개 |
-| `POST /sessions`, `GET /sessions/:id/feed`, `GET /sessions/:id/feed/:itemId` | 선택. 유효한 Bearer가 있으면 사용자 소유 세션 또는 선호 상태로 개인화하며, 제공한 토큰이 유효하지 않으면 401 |
+| 익명 discovery 세션의 조회·대화·조건·피드 | 공개. UUID capability를 사용하며 24시간 뒤 만료 |
+| 인증 소유 discovery 세션의 조회·대화·조건·피드 | 필수. 소유자 Bearer token만 허용하며, 토큰 없음·오류·타 사용자는 존재 은닉을 위해 404 |
+| `POST /sessions` | 선택. 유효한 Bearer가 있으면 생성 세션을 사용자에게 소유시킴; 잘못된 Bearer는 401 |
 | 공고 선호, 지원 관리, 활성 프로필 API | 필수. 토큰이 없거나 유효하지 않으면 401 |
 
 ### 사용자 인증
@@ -343,7 +363,7 @@ Bearer 인증이 필수이며, 현재 사용자 정보를 `{ "user": { "id", "em
 | `minScore` | 0 | 이 점수 미만 제외 |
 | `preference` | `all` | `all` \| `saved`. 인증 사용자의 `all` 피드는 제외한 공고를 숨기며, `saved`는 저장 공고만 반환 |
 
-`Authorization: Bearer <token>`은 선택 사항이다. 헤더가 없으면 기존 공개 피드와 동일하게 동작하고, 제공한 토큰이 유효하지 않으면 401이다. 인증된 응답의 각 피드 항목에는 로그인 사용자의 `preference` (`saved` \| `excluded` \| `none`)가 포함된다.
+익명 세션에서 `Authorization: Bearer <token>`은 선택 사항이다. 헤더가 없으면 기존 공개 피드와 동일하게 동작하고, 제공한 token이 유효하지 않으면 401이다. 소유 세션은 공통 세션 접근 정책에 따라 유효한 소유자 bearer token이 필요하며, 미인증·잘못된 token·다른 사용자는 404를 받는다. 인증된 응답의 각 피드 항목에는 로그인 사용자의 `preference` (`saved` \| `excluded` \| `none`)가 포함된다.
 
 ### `GET /sessions/:id/feed/:itemId`
 

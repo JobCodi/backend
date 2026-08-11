@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Post } from "@nestjs/common";
 import { UserAuthService } from "../user-auth/user-auth.service";
+import { SessionAccessService } from "./session-access.service";
 import { SessionsService } from "./sessions.service";
 
 interface CreateSessionRequest {
@@ -11,6 +12,7 @@ export class SessionsController {
   constructor(
     private readonly sessionsService: SessionsService,
     private readonly userAuthService: UserAuthService,
+    private readonly sessionAccessService: SessionAccessService,
   ) {}
 
   @Post()
@@ -31,7 +33,8 @@ export class SessionsController {
   }
 
   @Get(":id")
-  async getSession(@Param("id") id: string): Promise<unknown> {
+  async getSession(@Param("id") id: string, @Headers("authorization") authorization: string | undefined): Promise<unknown> {
+    await this.sessionAccessService.getSessionOrThrow(id, authorization);
     return this.sessionsService.getSessionDto(id);
   }
 }

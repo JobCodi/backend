@@ -6,6 +6,7 @@ import { JobsModule } from "../jobs/jobs.module";
 import { CriteriaModule } from "../criteria/criteria.module";
 import { DiscoveryService } from "./discovery.service";
 import { DiscoveryController } from "./discovery.controller";
+import { SessionAccessModule } from "../sessions/session-access.module";
 
 /**
  * `DiscoverySession` is registered here too (not just in `SessionsModule`)
@@ -15,7 +16,7 @@ import { DiscoveryController } from "./discovery.controller";
  * the final report for why this beats a circular `SessionsModule` import.
  */
 @Module({
-  imports: [MikroOrmModule.forFeature([DiscoveryTurn, DiscoverySession]), JobsModule, CriteriaModule],
+  imports: [MikroOrmModule.forFeature([DiscoveryTurn, DiscoverySession]), JobsModule, CriteriaModule, SessionAccessModule],
   controllers: [DiscoveryController],
   providers: [DiscoveryService],
   exports: [DiscoveryService],

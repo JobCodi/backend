@@ -7,9 +7,10 @@ import { FeedModule } from "../feed/feed.module";
 import { ProfileModule } from "../profiles/profile.module";
 import { CriteriaService } from "./criteria.service";
 import { CriteriaController } from "./criteria.controller";
+import { SessionAccessModule } from "../sessions/session-access.module";
 
 @Module({
-  imports: [MikroOrmModule.forFeature([SearchCriteriaVersion, DiscoverySession]), JobsModule, FeedModule, ProfileModule],
+  imports: [MikroOrmModule.forFeature([SearchCriteriaVersion, DiscoverySession]), JobsModule, FeedModule, ProfileModule, SessionAccessModule],
   controllers: [CriteriaController],
   providers: [CriteriaService],
   exports: [CriteriaService],
