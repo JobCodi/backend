@@ -1,15 +1,12 @@
 import { Controller, Get, Headers, HttpCode, HttpStatus, Param, Post, Query } from "@nestjs/common";
-import { InjectRepository } from "@mikro-orm/nestjs";
-import type { EntityRepository } from "@mikro-orm/core";
 import { Inject } from "@nestjs/common";
 import { CONTRACTS } from "../../shared/application-modules.tokens";
 import type { ContractsModule } from "../../shared/application-modules.types";
 import { parseOrThrow } from "../../common/utils/validate.util";
-import { DiscoverySession } from "../sessions/entities/discovery-session.entity";
-import { SessionNotFoundException, RateLimitedException, JobNotFoundException } from "../../common/exceptions/domain.exception";
-import { assertSessionNotExpired } from "../sessions/session-lifecycle.util";
+import { RateLimitedException, JobNotFoundException } from "../../common/exceptions/domain.exception";
 import { FeedService } from "./feed.service";
 import { UserAuthService } from "../user-auth/user-auth.service";
+import { SessionAccessService } from "../sessions/session-access.service";
 
 interface FeedQuery {
   readonly cursor?: string;
@@ -23,19 +20,10 @@ interface FeedQuery {
 export class FeedController {
   constructor(
     private readonly feedService: FeedService,
-    @InjectRepository(DiscoverySession) private readonly sessionRepo: EntityRepository<DiscoverySession>,
     @Inject(CONTRACTS) private readonly contracts: ContractsModule,
     private readonly userAuthService: UserAuthService,
+    private readonly sessionAccessService: SessionAccessService,
   ) {}
-
-  private async getSessionOrThrow(id: string): Promise<DiscoverySession> {
-    const session = await this.sessionRepo.findOne({ id });
-    if (session === null) {
-      throw new SessionNotFoundException();
-    }
-    assertSessionNotExpired(session);
-    return session;
-  }
 
   @Get(":id/feed")
   async getFeed(
@@ -43,7 +31,7 @@ export class FeedController {
     @Query() query: FeedQuery,
     @Headers("authorization") authorization: string | undefined,
   ): Promise<unknown> {
-    await this.getSessionOrThrow(id);
+    await this.sessionAccessService.getSessionOrThrow(id, authorization);
     const user = await this.userAuthService.authenticateOptional(authorization);
 
     const page = parseOrThrow(this.contracts.pageRequestSchema, {
@@ -67,7 +55,7 @@ export class FeedController {
     @Param("itemId") itemId: string,
     @Headers("authorization") authorization: string | undefined,
   ): Promise<unknown> {
-    await this.getSessionOrThrow(id);
+    await this.sessionAccessService.getSessionOrThrow(id, authorization);
     const user = await this.userAuthService.authenticateOptional(authorization);
     const item = await this.feedService.getFeedItem(id, itemId, user?.id ?? null);
     if (item === null) {
@@ -78,8 +66,8 @@ export class FeedController {
 
   @Post(":id/feed/refresh")
   @HttpCode(HttpStatus.ACCEPTED)
-  async refresh(@Param("id") id: string): Promise<{ readonly status: string }> {
-    const session = await this.getSessionOrThrow(id);
+  async refresh(@Param("id") id: string, @Headers("authorization") authorization: string | undefined): Promise<{ readonly status: string }> {
+    const session = await this.sessionAccessService.getSessionOrThrow(id, authorization);
     const result = await this.feedService.refresh(session);
     if (!result.ok) {
       throw new RateLimitedException(`5분에 1회만 새로고침할 수 있습니다. ${Math.ceil(result.retryAfterMs / 1000)}초 후 다시 시도해주세요.`);

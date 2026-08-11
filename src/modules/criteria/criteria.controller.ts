@@ -1,45 +1,36 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
-import { InjectRepository } from "@mikro-orm/nestjs";
-import type { EntityRepository } from "@mikro-orm/core";
-import { DiscoverySession } from "../sessions/entities/discovery-session.entity";
-import { SessionNotFoundException } from "../../common/exceptions/domain.exception";
-import { assertSessionNotExpired } from "../sessions/session-lifecycle.util";
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
+import { SessionAccessService } from "../sessions/session-access.service";
 import { CriteriaService } from "./criteria.service";
 
 @Controller("sessions")
 export class CriteriaController {
   constructor(
     private readonly criteriaService: CriteriaService,
-    @InjectRepository(DiscoverySession) private readonly sessionRepo: EntityRepository<DiscoverySession>,
+    private readonly sessionAccessService: SessionAccessService,
   ) {}
 
-  private async getSessionOrThrow(id: string): Promise<DiscoverySession> {
-    const session = await this.sessionRepo.findOne({ id });
-    if (session === null) {
-      throw new SessionNotFoundException();
-    }
-    assertSessionNotExpired(session);
-    return session;
-  }
-
   @Get(":id/criteria")
-  async getCriteria(@Param("id") id: string): Promise<unknown> {
-    await this.getSessionOrThrow(id);
+  async getCriteria(@Param("id") id: string, @Headers("authorization") authorization: string | undefined): Promise<unknown> {
+    await this.sessionAccessService.getSessionOrThrow(id, authorization);
     const { dto, estimatedCount } = await this.criteriaService.getLatest(id);
     return { ...dto, estimatedCount };
   }
 
   @Patch(":id/criteria")
-  async patchCriteria(@Param("id") id: string, @Body() body: unknown): Promise<unknown> {
-    const session = await this.getSessionOrThrow(id);
+  async patchCriteria(
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @Headers("authorization") authorization: string | undefined,
+  ): Promise<unknown> {
+    const session = await this.sessionAccessService.getSessionOrThrow(id, authorization);
     const { dto, estimatedCount } = await this.criteriaService.patch(session, body);
     return { ...dto, estimatedCount };
   }
 
   @Post(":id/criteria/confirm")
   @HttpCode(HttpStatus.ACCEPTED)
-  async confirmCriteria(@Param("id") id: string): Promise<unknown> {
-    const session = await this.getSessionOrThrow(id);
+  async confirmCriteria(@Param("id") id: string, @Headers("authorization") authorization: string | undefined): Promise<unknown> {
+    const session = await this.sessionAccessService.getSessionOrThrow(id, authorization);
     const { feedId, criteriaVersion } = await this.criteriaService.confirm(session);
     return { status: "collecting", feedId, criteriaVersion };
   }
