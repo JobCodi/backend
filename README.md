@@ -75,6 +75,15 @@ pnpm migration:up
 pnpm dev
 ```
 
+## 로컬 e2e
+
+실행 중인 local Compose PostgreSQL을 사용할 때는 `DATABASE_URL`을 파일에 저장하거나 불러오지 말고, 각 명령의 프로세스 환경에만 명시한다. 아래의 `<local-compose-database-url>`은 로컬 Compose DB 연결 문자열로 바꾼다.
+
+```bash
+DATABASE_URL='<local-compose-database-url>' pnpm migration:up
+DATABASE_URL='<local-compose-database-url>' pnpm test:e2e -- --runInBand
+```
+
 ## 명령어
 
 | 명령 | 설명 |

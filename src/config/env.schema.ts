@@ -46,7 +46,8 @@ export const envSchema = z
     ADMIN_SESSION_TTL_SECONDS: z.coerce.number().int().min(300).max(86_400).default(3_600),
 
     USER_SESSION_SECRET: z.string().optional().default(""),
-    USER_SESSION_TTL_SECONDS: z.coerce.number().int().min(300).max(2_592_000).default(2_592_000),
+    USER_ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(900),
+    USER_REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(300).max(7_776_000).default(2_592_000),
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV === "production" && env.USER_SESSION_SECRET.length < 32) {
@@ -54,6 +55,13 @@ export const envSchema = z
         code: z.ZodIssueCode.custom,
         message: "USER_SESSION_SECRET must be at least 32 characters in production.",
         path: ["USER_SESSION_SECRET"],
+      });
+    }
+    if (env.USER_ACCESS_TOKEN_TTL_SECONDS >= env.USER_REFRESH_TOKEN_TTL_SECONDS) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "USER_ACCESS_TOKEN_TTL_SECONDS must be shorter than USER_REFRESH_TOKEN_TTL_SECONDS.",
+        path: ["USER_ACCESS_TOKEN_TTL_SECONDS"],
       });
     }
   });

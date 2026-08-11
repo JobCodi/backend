@@ -34,4 +34,11 @@ describe("validateEnv", () => {
       expect(() => validateEnv({ ...requiredEnv, NODE_ENV: nodeEnv })).not.toThrow();
     },
   );
+
+  it("access와 refresh token TTL 기본값을 분리한다", () => {
+    const env = validateEnv({ ...requiredEnv, USER_SESSION_SECRET: "a".repeat(32) });
+
+    expect(env.USER_ACCESS_TOKEN_TTL_SECONDS).toBe(900);
+    expect(env.USER_REFRESH_TOKEN_TTL_SECONDS).toBe(2_592_000);
+  });
 });

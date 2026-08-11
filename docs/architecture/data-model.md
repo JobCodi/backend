@@ -107,6 +107,23 @@ ingestion_run >─────────────────────�
 
 ### user_job_preference
 
+### user_refresh_token
+
+Refresh token의 원문은 저장하지 않는다. 서명된 credential의 HMAC 해시와 폐기·대체 상태를 저장해 서버 측 회전과 재사용 차단을 수행한다.
+
+| 컬럼 | 타입 | 비고 |
+| --- | --- | --- |
+| `id` | uuid PK | refresh record 식별자 |
+| `user_id` | uuid FK | `app_user`, 삭제 시 cascade |
+| `token_hash` | varchar(64) unique | refresh credential 원문 대신 저장하는 HMAC-SHA256 해시 |
+| `family_id` | uuid | login/register마다 새로 발급되며 회전된 refresh record가 공유하는 family 식별자 |
+| `expires_at` | timestamptz | refresh credential 만료 시각 |
+| `revoked_at` | timestamptz nullable | logout 또는 회전 뒤 폐기 시각 |
+| `replaced_at` | timestamptz nullable | 회전되어 후속 token이 발급된 시각 |
+| `created_at` | timestamptz | |
+
+인덱스: `token_hash`(unique), `(family_id) WHERE revoked_at IS NULL`. access token은 이 테이블에 저장하지 않으며 refresh token은 매 사용 시 기존 record를 폐기하고 같은 family의 새 record를 만든다. logout은 이미 회전되어 폐기된 record도 조회해 그 family의 활성 record 전체를 폐기한다.
+
 인증 사용자별 공고 저장/제외 상태다. 행이 없으면 `none`이다.
 
 | 컬럼 | 타입 | 비고 |
