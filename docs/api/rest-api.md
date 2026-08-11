@@ -75,7 +75,7 @@ POST  /sessions/:id/feed/refresh
 }
 ```
 
-백엔드 원본 응답은 `accessToken`, `expiresAt`, `user`를 포함한다. `accessToken`은 Next BFF 서버에서만 소비한다. 브라우저로 보내는 BFF 응답에서는 토큰을 의도적으로 제외하고, BFF가 `HttpOnly`, `SameSite=Lax`(운영 환경에서는 `Secure`) 쿠키를 설정한다.
+백엔드 원본 응답은 `accessToken`, `refreshToken`, `expiresAt`, `refreshExpiresAt`, `user`를 포함한다. 새 `accessToken`은 짧은 수명의 API Bearer token(`typ: access`, `aud: user-api`, `jti`)이고, `refreshToken`은 access token 재발급 전용 credential(`typ: refresh`, `aud: user-refresh`, `jti`)이다. 롤아웃 중에는 이전에 발급되어 정확히 `userId`·`email`·`exp`만 가진 서명된 legacy access JWT를 인증 Bearer API 경계에서만, 그 JWT의 기존 `exp` 전까지 임시 허용한다. legacy JWT는 TTL을 연장하거나 DB에 저장하지 않으며 `/auth/refresh` 및 refresh credential으로는 절대 허용하지 않는다. 새 token의 `typ`·`aud` 검증은 완화하지 않는다. 두 token은 모두 백엔드↔Next BFF 서버 계약이며, 이 백엔드는 브라우저 cookie를 설정하거나 browser JavaScript에 token을 노출하지 않는다. BFF의 `HttpOnly`, `SameSite=Lax`(운영 환경에서는 `Secure`) cookie 매핑은 프런트엔드 구현 세부 사항이다.
 
 #### `POST /auth/login`
 
@@ -91,6 +91,20 @@ POST  /sessions/:id/feed/refresh
 #### `GET /auth/me`
 
 Bearer 인증이 필수이며, 현재 사용자 정보를 `{ "user": { "id", "email", "displayName" } }` 형태로 반환한다. 토큰이 없거나 유효하지 않으면 401이다.
+
+#### `POST /auth/refresh`
+
+Next BFF가 `HttpOnly` cookie에서 읽어 서버 측으로 전달하는 backend-only refresh credential을 요청 본문의 `refreshToken`으로 받는다. 이 endpoint를 브라우저 JavaScript에서 직접 호출하거나 이 backend가 refresh token을 cookie로 매핑하지 않는다.
+
+```json
+{ "refreshToken": "<backend-only-refresh-token>" }
+```
+
+성공하면 login/register와 같은 `accessToken`, `refreshToken`, `expiresAt`, `refreshExpiresAt`, `user`를 반환한다. refresh token은 매번 회전하며, 이전 token은 즉시 폐기되어 재사용·만료·서명 오류·빈 문자열·8 KiB(8,192자) 애플리케이션 credential 한도 초과·형식 오류·폐기 상태는 모두 `401 UNAUTHORIZED` 오류 envelope를 반환한다. access token은 이 endpoint에서 허용하지 않는다. `refreshToken` 필드가 없거나 문자열이 아니면 `400 VALIDATION_FAILED`다.
+
+#### `POST /auth/logout`
+
+동일한 backend-only `{ "refreshToken" }` 본문을 받고 해당 서버 측 refresh record family의 활성 record 전체를 폐기한 뒤 `204 No Content`를 반환한다. 같은 token·회전되어 이미 폐기된 token·서명 또는 형식이 잘못된 문자열·8 KiB(8,192자) 애플리케이션 credential 한도 초과 문자열로 반복 호출해도 token 유효성은 공개하지 않는다. `refreshToken` 필드가 없거나 문자열이 아니면 `400 VALIDATION_FAILED`다. logout 뒤에는 해당 family의 어떤 refresh token으로도 `/auth/refresh`를 호출할 수 없다.
 
 ### 페이지네이션
 

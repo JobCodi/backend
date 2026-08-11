@@ -15,6 +15,10 @@ const LoginRequestSchema = z.object({
   password: z.string().min(1).max(256),
 });
 
+const RefreshTokenRequestSchema = z.object({
+  refreshToken: z.string(),
+});
+
 @Controller("auth")
 export class UserAuthController {
   constructor(private readonly userAuthService: UserAuthService) {}
@@ -30,6 +34,19 @@ export class UserAuthController {
   async login(@Body() body: unknown): Promise<UserLoginResult> {
     const input = parseOrThrow(LoginRequestSchema, body);
     return this.userAuthService.login(input.email, input.password);
+  }
+
+  @Post("refresh")
+  async refresh(@Body() body: unknown): Promise<UserLoginResult> {
+    const input = parseOrThrow(RefreshTokenRequestSchema, body);
+    return this.userAuthService.refresh(input.refreshToken);
+  }
+
+  @Post("logout")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async logout(@Body() body: unknown): Promise<void> {
+    const input = parseOrThrow(RefreshTokenRequestSchema, body);
+    await this.userAuthService.logout(input.refreshToken);
   }
 
   @Get("me")

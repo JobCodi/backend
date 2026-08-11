@@ -12,6 +12,7 @@ import { CrawlSiteEntryUrl } from "../modules/ingestion/entities/crawl-site-entr
 import { AdminUser } from "../modules/admin-auth/entities/admin-user.entity";
 import { JobProfile } from "../modules/profiles/entities/job-profile.entity";
 import { User } from "../modules/user-auth/entities/user.entity";
+import { UserRefreshToken } from "../modules/user-auth/entities/user-refresh-token.entity";
 import { UserJobPreference } from "../modules/job-preferences/entities/user-job-preference.entity";
 import { UserJobApplication } from "../modules/job-applications/entities/user-job-application.entity";
 import { DailyFeedSummary } from "../modules/feed/entities/daily-feed-summary.entity";
@@ -33,6 +34,7 @@ export const ENTITIES = [
   CrawlSiteEntryUrl,
   AdminUser,
   User,
+  UserRefreshToken,
   JobProfile,
   UserJobPreference,
   UserJobApplication,

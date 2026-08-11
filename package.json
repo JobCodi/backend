@@ -18,7 +18,7 @@
     "dev": "node --watch -r ./scripts/resolve-source-js.cjs -r ts-node/register src/main.ts",
     "test": "node --test test/dev-runtime.test.mjs && vitest run src/contracts src/job-mcp src/agent && jest",
     "test:dev-runtime": "node --test test/dev-runtime.test.mjs",
-    "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --config test/jest-e2e.config.js",
+    "test:e2e": "DATABASE_URL=\"${DATABASE_URL:?DATABASE_URL must be set in the command environment}\" NODE_OPTIONS=--experimental-vm-modules jest --config test/jest-e2e.config.js",
     "mikro-orm": "mikro-orm",
     "migration:up": "mikro-orm migration:up",
     "clean": "rimraf dist"
