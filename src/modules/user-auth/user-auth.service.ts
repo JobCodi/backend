@@ -5,6 +5,7 @@ import { InjectRepository } from "@mikro-orm/nestjs";
 import type { EntityRepository } from "@mikro-orm/postgresql";
 import { ConfigService } from "@nestjs/config";
 import type { EnvConfig } from "../../config/env.schema";
+import { DuplicateEmailException } from "../../common/exceptions/domain.exception";
 import { User } from "./entities/user.entity";
 
 const scrypt = promisify(scryptCallback);
@@ -36,6 +37,17 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+function hasPostgreSqlUniqueViolationCode(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "23505";
+}
+
+function isPostgreSqlUniqueViolation(error: unknown): boolean {
+  return (
+    hasPostgreSqlUniqueViolationCode(error) ||
+    (typeof error === "object" && error !== null && "cause" in error && hasPostgreSqlUniqueViolationCode(error.cause))
+  );
+}
+
 @Injectable()
 export class UserAuthService {
   constructor(
@@ -47,7 +59,7 @@ export class UserAuthService {
     const normalized = normalizeEmail(email);
     const existing = await this.userRepository().findOne({ email: normalized });
     if (existing !== null) {
-      throw new UnauthorizedException("이미 등록된 이메일입니다.");
+      throw new DuplicateEmailException();
     }
 
     const user = new User();
@@ -56,7 +68,12 @@ export class UserAuthService {
     user.passwordHash = await this.hashPassword(password);
 
     const em = this.users.getEntityManager().fork({ clear: true });
-    await em.persistAndFlush(user);
+    try {
+      await em.persistAndFlush(user);
+    } catch (error) {
+      if (isPostgreSqlUniqueViolation(error)) throw new DuplicateEmailException();
+      throw error;
+    }
 
     return this.issueSession(user);
   }
