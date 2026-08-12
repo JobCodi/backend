@@ -5,7 +5,7 @@ const defaultFrontendOrigins = [
 ] as const;
 
 export function allowedHttpMethods(): string[] {
-  return ["GET", "POST", "PUT", "PATCH", "OPTIONS"];
+  return ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 }
 
 export function allowedFrontendOrigins(frontendOrigin: string | undefined): string[] {
