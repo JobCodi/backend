@@ -11,6 +11,10 @@ const goalInput: GoalInput = {
   regions: ["SEOUL", "GYEONGGI"],
   employmentTypes: ["FULL_TIME"],
   targetStartAt: "WITHIN_3M",
+  workModes: [],
+  workScheduleFlags: [],
+  exclusionFlags: [],
+  includeStretchJobs: false,
 };
 
 function initialInput(): DiscoveryAgentInput {

@@ -11,6 +11,10 @@ describe("selected crawl sources in criteria", () => {
       regions: ["SEOUL"],
       employmentTypes: ["FULL_TIME"],
       targetStartAt: null,
+      workModes: [],
+      workScheduleFlags: [],
+      exclusionFlags: [],
+      includeStretchJobs: false,
       selectedCrawlSites: ["work24", "saramin", "jobkorea"],
     });
 

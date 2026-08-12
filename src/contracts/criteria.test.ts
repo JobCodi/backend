@@ -10,6 +10,10 @@ const goalInput: GoalInput = {
   regions: ["SEOUL"],
   employmentTypes: ["FULL_TIME"],
   targetStartAt: null,
+  workModes: [],
+  workScheduleFlags: [],
+  exclusionFlags: [],
+  includeStretchJobs: false,
 };
 
 describe("criteriaFromGoalInput", () => {
@@ -17,6 +21,10 @@ describe("criteriaFromGoalInput", () => {
     const criteria = criteriaFromGoalInput(goalInput);
     expect(criteria.roles.length).toBeGreaterThan(0);
     expect(criteria.weights).toEqual(DEFAULT_WEIGHTS);
+    expect(criteria.workModes).toEqual([]);
+    expect(criteria.workScheduleFlags).toEqual([]);
+    expect(criteria.exclusionFlags).toEqual([]);
+    expect(criteria.includeStretchJobs).toBe(false);
     expect(() => searchCriteriaSchema.parse(criteria)).not.toThrow();
   });
 
@@ -44,5 +52,20 @@ describe("mergeCriteriaPatch", () => {
     const base = criteriaFromGoalInput(goalInput);
     const merged = mergeCriteriaPatch(base, { companySizes: [] });
     expect(merged.companySizes).toEqual(base.companySizes);
+  });
+
+  it("replaces refined conditions and the stretch-job setting from a patch", () => {
+    const base = criteriaFromGoalInput(goalInput);
+    const merged = mergeCriteriaPatch(base, {
+      workModes: ["HYBRID"],
+      workScheduleFlags: ["FLEXIBLE"],
+      exclusionFlags: ["DISPATCH"],
+      includeStretchJobs: true,
+    });
+
+    expect(merged.workModes).toEqual(["HYBRID"]);
+    expect(merged.workScheduleFlags).toEqual(["FLEXIBLE"]);
+    expect(merged.exclusionFlags).toEqual(["DISPATCH"]);
+    expect(merged.includeStretchJobs).toBe(true);
   });
 });

@@ -60,8 +60,23 @@ export class JobPosting {
   @Property({ type: "array" })
   experienceLevels: string[] = [];
 
+  @Property({ type: "string", length: 16, nullable: true })
+  experienceRequirementKind: string | null = null;
+
   @Property({ type: "integer", nullable: true })
   minExperienceYears: number | null = null;
+
+  @Property({ type: "integer", nullable: true })
+  maxExperienceYears: number | null = null;
+
+  @Property({ type: "array" })
+  workModes: string[] = [];
+
+  @Property({ type: "array" })
+  workScheduleFlags: string[] = [];
+
+  @Property({ type: "array" })
+  exclusionFlags: string[] = [];
 
   @Property({ type: "integer", nullable: true })
   salaryMin: number | null = null;

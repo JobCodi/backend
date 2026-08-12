@@ -1,18 +1,21 @@
 import { createHash } from "node:crypto";
 import {
   EMPLOYMENT_TYPE_LABELS,
-  EXPERIENCE_LEVEL_LABELS,
   JOB_FAMILY_TAXONOMY,
   REGION_LABELS,
   httpUrlSchema,
   type CompanySize,
   type EmploymentType,
   type ExperienceLevel,
+  type ExperienceRequirementKind,
+  type ExclusionFlag,
   type JobFamilyCode,
   type NormalizedPosting,
   type RawPosting,
   type RegionCode,
   type RoleCode,
+  type WorkMode,
+  type WorkScheduleFlag,
 } from "../contracts/index.js";
 
 /**
@@ -111,10 +114,11 @@ const EMPLOYMENT_TYPE_ALIASES: ReadonlyArray<{
   readonly type: EmploymentType;
   readonly patterns: readonly string[];
 }> = [
+  { type: "CONVERSION_INTERN", patterns: ["채용연계형 인턴", "채용 연계형 인턴", "정규직 전환", "전환형 인턴"] },
   { type: "FULL_TIME", patterns: ["정규직", "정규 직"] },
   { type: "CONTRACT", patterns: ["계약직"] },
-  { type: "INTERN", patterns: ["인턴"] },
-  { type: "TEMP", patterns: ["체험형", "단기"] },
+  { type: "PROJECT", patterns: ["프리랜서", "프로젝트 계약", "외주 프로젝트"] },
+  { type: "EXPERIENCE_INTERN", patterns: ["체험형 인턴", "인턴"] },
 ];
 
 export function parseEmploymentType(text: string | null): EmploymentType | null {
@@ -137,29 +141,165 @@ export function parseEmploymentType(text: string | null): EmploymentType | null 
   return null;
 }
 
-export function parseExperienceLevels(text: string | null): readonly ExperienceLevel[] {
+export interface ParsedExperienceRequirement {
+  readonly kind: ExperienceRequirementKind;
+  readonly minExperienceYears: number | null;
+  readonly maxExperienceYears: number | null;
+}
+
+const UNSPECIFIED_EXPERIENCE: ParsedExperienceRequirement = {
+  kind: "UNSPECIFIED",
+  minExperienceYears: null,
+  maxExperienceYears: null,
+};
+
+export function parseExperienceRequirement(text: string | null): ParsedExperienceRequirement {
   if (text === null || text.trim().length === 0) {
+    return UNSPECIFIED_EXPERIENCE;
+  }
+  const normalized = text.replace(/\s+/g, " ");
+  if (/신입(?:\s*[·/]\s*|\s+)경력(?:\s*무관)?|경력\s*무관/.test(normalized)) {
+    return { kind: "ANY", minExperienceYears: null, maxExperienceYears: null };
+  }
+  if (normalized.includes("신입")) {
+    return { kind: "ENTRY", minExperienceYears: 0, maxExperienceYears: 0 };
+  }
+  const range = /(?:경력\s*)?(\d+)\s*년?\s*[~∼-]\s*(\d+)\s*년/.exec(normalized);
+  if (range?.[1] !== undefined && range[2] !== undefined) {
+    return {
+      kind: "RANGE",
+      minExperienceYears: Number.parseInt(range[1], 10),
+      maxExperienceYears: Number.parseInt(range[2], 10),
+    };
+  }
+  const minimum = /(?:경력\s*)?(\d+)\s*년\s*이상/.exec(normalized);
+  if (minimum?.[1] !== undefined) {
+    return { kind: "MINIMUM", minExperienceYears: Number.parseInt(minimum[1], 10), maxExperienceYears: null };
+  }
+  const maximum = /(?:경력\s*)?(\d+)\s*년\s*이하/.exec(normalized);
+  if (maximum?.[1] !== undefined) {
+    return { kind: "MAXIMUM", minExperienceYears: null, maxExperienceYears: Number.parseInt(maximum[1], 10) };
+  }
+  return UNSPECIFIED_EXPERIENCE;
+}
+
+const REFINED_EXPERIENCE_BANDS: ReadonlyArray<{
+  readonly level: ExperienceLevel;
+  readonly representativeYears: number;
+}> = [
+  { level: "ENTRY", representativeYears: 0 },
+  { level: "YEAR_1", representativeYears: 1 },
+  { level: "YEAR_2", representativeYears: 2 },
+  { level: "YEAR_3", representativeYears: 3 },
+  { level: "YEAR_4_TO_5", representativeYears: 4 },
+  { level: "YEAR_6_TO_8", representativeYears: 6 },
+  { level: "YEAR_9_PLUS", representativeYears: 9 },
+];
+
+export function parseExperienceLevels(text: string | null): readonly ExperienceLevel[] {
+  const requirement = parseExperienceRequirement(text);
+
+  if (requirement.kind === "ENTRY") {
+    return ["ENTRY"];
+  }
+  if (requirement.kind === "ANY") {
+    return REFINED_EXPERIENCE_BANDS.map(({ level }) => level);
+  }
+  if (requirement.kind === "RANGE") {
+    return REFINED_EXPERIENCE_BANDS.filter(
+      ({ representativeYears }) =>
+        requirement.minExperienceYears !== null &&
+        requirement.maxExperienceYears !== null &&
+        representativeYears >= requirement.minExperienceYears &&
+        representativeYears <= requirement.maxExperienceYears,
+    ).map(({ level }) => level);
+  }
+  if (requirement.kind === "MINIMUM") {
+    return REFINED_EXPERIENCE_BANDS.filter(
+      ({ representativeYears }) =>
+        requirement.minExperienceYears !== null && representativeYears >= requirement.minExperienceYears,
+    ).map(({ level }) => level);
+  }
+  if (requirement.kind === "MAXIMUM") {
+    return REFINED_EXPERIENCE_BANDS.filter(
+      ({ representativeYears }) =>
+        requirement.maxExperienceYears !== null && representativeYears <= requirement.maxExperienceYears,
+    ).map(({ level }) => level);
+  }
+  return [];
+}
+
+export function parseWorkModes(text: string | null): readonly WorkMode[] {
+  if (text === null) {
     return [];
   }
-  const levels = new Set<ExperienceLevel>();
-  if (text.includes("신입") || text.includes("경력무관") || text.includes("경력 무관")) {
-    levels.add("ENTRY");
+  const modes = new Set<WorkMode>();
+  if (/출근|상주/.test(text)) modes.add("ONSITE");
+  if (/하이브리드|재택\s*병행/.test(text)) modes.add("HYBRID");
+  if (/완전\s*재택|완전\s*원격|원격\s*근무|리모트/.test(text)) modes.add("REMOTE");
+  return [...modes];
+}
+
+export function parseWorkScheduleFlags(text: string | null): readonly WorkScheduleFlag[] {
+  if (text === null) {
+    return [];
   }
-  if (text.includes(EXPERIENCE_LEVEL_LABELS.INTERN) || text.includes("인턴")) {
-    levels.add("INTERN");
+  const flags = new Set<WorkScheduleFlag>();
+  if (/주간\s*근무|일반\s*주간/.test(text)) flags.add("DAYTIME");
+  if (/유연근무/.test(text)) flags.add("FLEXIBLE");
+  if (/교대|야간|당직/.test(text)) flags.add("SHIFT_NIGHT");
+  return [...flags];
+}
+
+interface ExclusionSignal {
+  readonly flag: ExclusionFlag;
+  readonly positive: RegExp;
+  readonly negative: RegExp;
+}
+
+const EXCLUSION_SIGNALS: readonly ExclusionSignal[] = [
+  {
+    flag: "DISPATCH",
+    positive: /인력\s*파견|파견/,
+    negative: /(?:인력\s*)?파견\s*(?:이\s*)?(?:아님|아니(?:다|며|고|고요)?|없(?:음|습니다)?)/,
+  },
+  {
+    flag: "OUTSOURCED_ONSITE",
+    positive: /도급|외주\s*상주|고객사\s*상주/,
+    negative:
+      /(?:도급|외주\s*상주|고객사\s*상주)\s*(?:이\s*)?(?:아님|아니(?:다|며|고|고요)?|없(?:음|습니다)?|하(?:지\s*)?않(?:음|습니다)?)/,
+  },
+  {
+    flag: "SHIFT_NIGHT",
+    positive: /교대|야간|당직/,
+    negative:
+      /(?:교대(?:\s*근무)?|야간(?:\s*근무)?|당직)\s*(?:이\s*)?(?:아님|아니(?:다|며|고|고요)?|없(?:음|습니다)?|하(?:지\s*)?않(?:음|습니다)?)/,
+  },
+  {
+    flag: "RELOCATION",
+    positive: /지방\s*발령|순환\s*근무|전국\s*배치/,
+    negative:
+      /(?:지방\s*발령|순환\s*근무|전국\s*배치)\s*(?:이\s*)?(?:아님|아니(?:다|며|고|고요)?|없(?:음|습니다)?|하(?:지\s*)?않(?:음|습니다)?)/,
+  },
+];
+
+function hasPositiveExclusionSignal(text: string, signal: ExclusionSignal): boolean {
+  return text
+    .split(/[,.!;\n]/)
+    .some((clause) => signal.positive.test(clause) && !signal.negative.test(clause));
+}
+
+export function parseExclusionFlags(text: string | null): readonly ExclusionFlag[] {
+  if (text === null) {
+    return [];
   }
-  if (/경력\s*(\d+)\s*년/.test(text)) {
-    const match = /경력\s*(\d+)\s*년/.exec(text);
-    const years = match?.[1] !== undefined ? Number.parseInt(match[1], 10) : null;
-    if (years !== null && years <= 3) {
-      levels.add("JUNIOR");
+  const flags = new Set<ExclusionFlag>();
+  for (const signal of EXCLUSION_SIGNALS) {
+    if (hasPositiveExclusionSignal(text, signal)) {
+      flags.add(signal.flag);
     }
-  } else if (text.includes("경력") && !text.includes("신입")) {
-    // "경력" mentioned without an explicit year bound and without 신입:
-    // conservatively treat as junior-eligible rather than guessing a senior band.
-    levels.add("JUNIOR");
   }
-  return [...levels];
+  return [...flags];
 }
 
 export interface ParsedSalary {
@@ -345,6 +485,16 @@ export function normalizePosting(raw: RawPosting, sourceId: string): NormalizedP
   const region = parseRegion(raw.regionText);
   const employmentType = parseEmploymentType(raw.employmentTypeText);
   const experienceLevels = parseExperienceLevels(raw.experienceText);
+  const experienceRequirement = parseExperienceRequirement(raw.experienceText);
+  const workText = [raw.workModeText, raw.extractableText]
+    .filter((value): value is string => value !== null && value !== undefined)
+    .join(" ");
+  const scheduleText = [raw.workScheduleText, raw.extractableText]
+    .filter((value): value is string => value !== null && value !== undefined)
+    .join(" ");
+  const exclusionText = [raw.workModeText, raw.workScheduleText, raw.extractableText]
+    .filter((value): value is string => value !== null && value !== undefined)
+    .join(" ");
   const salary = parseSalary(raw.salaryText);
   const { jobFamily, roles } = mapRoleAndFamily(raw.jobCategoryText);
   const techStack = extractTechStack(
@@ -369,7 +519,12 @@ export function normalizePosting(raw: RawPosting, sourceId: string): NormalizedP
     regionDetail: region.detail,
     employmentType,
     experienceLevels,
-    minExperienceYears: null,
+    experienceRequirementKind: experienceRequirement.kind,
+    minExperienceYears: experienceRequirement.minExperienceYears,
+    maxExperienceYears: experienceRequirement.maxExperienceYears,
+    workModes: parseWorkModes(workText),
+    workScheduleFlags: parseWorkScheduleFlags(scheduleText),
+    exclusionFlags: parseExclusionFlags(exclusionText),
     salaryMin: salary.min,
     salaryMax: salary.max,
     salaryText: raw.salaryText,

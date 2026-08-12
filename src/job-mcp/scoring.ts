@@ -158,6 +158,7 @@ export function scorePosting(criteria: SearchCriteria, posting: JobPosting): Sco
   }
 
   if (
+    criteria.experienceLevel !== "ANY" &&
     posting.experienceLevels.length > 0 &&
     !posting.experienceLevels.includes(criteria.experienceLevel)
   ) {
@@ -226,7 +227,7 @@ export function scorePosting(criteria: SearchCriteria, posting: JobPosting): Sco
     reasons.push({ kind: "caution", field: "regions", text: "희망 지역과 인접한 광역권입니다" });
   }
 
-  if (posting.experienceLevels.includes(criteria.experienceLevel)) {
+  if (criteria.experienceLevel !== "ANY" && posting.experienceLevels.includes(criteria.experienceLevel)) {
     reasons.push({ kind: "match", field: "experienceLevel", text: "희망 경력 조건이 명시되어 있습니다" });
   }
 
