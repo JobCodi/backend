@@ -86,9 +86,13 @@ ingestion_run >─────────────────────�
 | `roles` | text[] | taxonomy 코드 |
 | `region_code` | text nullable | `SEOUL`, `GYEONGGI`, `REMOTE`, ... |
 | `region_detail` | text nullable | "강남구" |
-| `employment_type` | enum nullable | `FULL_TIME` \| `CONTRACT` \| `INTERN` \| `TEMP` |
-| `experience_levels` | text[] | `ENTRY`, `EXPERIENCED`, `ANY` |
-| `min_experience_years` | int nullable | |
+| `employment_type` | enum-like text nullable | `FULL_TIME` \| `CONTRACT` \| `CONVERSION_INTERN` \| `EXPERIENCE_INTERN` \| `PROJECT` (기존 `INTERN`/`TEMP`는 읽기 호환) |
+| `experience_levels` | text[] | 사용자 경력 코드: `ENTRY`, `YEAR_1` … `YEAR_9_PLUS`, `ANY` (기존 `INTERN`/`JUNIOR`는 읽기 호환) |
+| `experience_requirement_kind` | text nullable | `ENTRY` \| `ANY` \| `RANGE` \| `MINIMUM` \| `MAXIMUM` \| `UNSPECIFIED`; 기존 행 null은 `UNSPECIFIED`로 읽음 |
+| `min_experience_years` / `max_experience_years` | int nullable | 명시된 공고 경력 범위의 하한/상한 |
+| `work_modes` | text[] | `ONSITE` \| `HYBRID` \| `REMOTE` |
+| `work_schedule_flags` | text[] | `DAYTIME` \| `FLEXIBLE` \| `SHIFT_NIGHT` |
+| `exclusion_flags` | text[] | `DISPATCH` \| `OUTSOURCED_ONSITE` \| `SHIFT_NIGHT` \| `RELOCATION`; 명시 단서만 저장 |
 | `salary_min` / `salary_max` | bigint nullable | KRW 연봉 |
 | `salary_text` | text nullable | "회사 내규에 따름" 같은 원문 |
 | `tech_stack` | text[] | 추출된 키워드 |

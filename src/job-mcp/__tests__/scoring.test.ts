@@ -10,6 +10,10 @@ function makeCriteria(overrides: Partial<SearchCriteria> = {}): SearchCriteria {
     experienceLevel: "ENTRY",
     regions: ["SEOUL", "GYEONGGI"],
     employmentTypes: ["FULL_TIME"],
+    workModes: [],
+    workScheduleFlags: [],
+    exclusionFlags: [],
+    includeStretchJobs: false,
     techStack: ["Java", "Spring", "MySQL"],
     keywords: [],
     excludeKeywords: ["교대근무", "파견"],
@@ -32,7 +36,12 @@ function makePosting(overrides: Partial<JobPosting> = {}): JobPosting {
     regionDetail: "강남구",
     employmentType: "FULL_TIME",
     experienceLevels: ["ENTRY"],
+    experienceRequirementKind: "ENTRY",
     minExperienceYears: null,
+    maxExperienceYears: null,
+    workModes: [],
+    workScheduleFlags: [],
+    exclusionFlags: [],
     salaryMin: null,
     salaryMax: null,
     salaryText: "회사 내규에 따름",
@@ -83,10 +92,21 @@ describe("scorePosting", () => {
   });
 
   it("penalizes an experience-level mismatch", () => {
-    const posting = makePosting({ experienceLevels: ["JUNIOR"] });
+    const posting = makePosting({ experienceLevels: ["YEAR_1"] });
     const result = scorePosting(makeCriteria(), posting);
     expect(result).not.toBeNull();
+    expect(result?.breakdown.penalty).toBe(40);
     expect(result?.reasons.some((r) => r.kind === "gap" && r.field === "experienceLevel")).toBe(true);
+  });
+
+  it("treats ANY experience level as unconstrained", () => {
+    const result = scorePosting(
+      makeCriteria({ experienceLevel: "ANY" }),
+      makePosting({ experienceLevels: ["YEAR_1"] }),
+    );
+
+    expect(result?.breakdown.penalty).toBe(0);
+    expect(result?.reasons.some((r) => r.field === "experienceLevel")).toBe(false);
   });
 
   it("gives partial credit for adjacent regions", () => {

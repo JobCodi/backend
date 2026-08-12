@@ -3,10 +3,14 @@ import { jobPreferenceSchema } from "./job-preference.js";
 import {
   companySizeSchema,
   employmentTypeSchema,
+  exclusionFlagSchema,
   experienceLevelSchema,
+  experienceRequirementKindSchema,
   postingStatusSchema,
   regionCodeSchema,
   sourceKindSchema,
+  workModeSchema,
+  workScheduleFlagSchema,
 } from "./enums.js";
 import { jobFamilySchema, roleCodeSchema } from "./taxonomy.js";
 
@@ -40,7 +44,12 @@ export const jobPostingSchema = z.object({
   regionDetail: z.string().nullable(),
   employmentType: employmentTypeSchema.nullable(),
   experienceLevels: z.array(experienceLevelSchema),
+  experienceRequirementKind: experienceRequirementKindSchema.default("UNSPECIFIED"),
   minExperienceYears: z.number().int().min(0).max(50).nullable(),
+  maxExperienceYears: z.number().int().min(0).max(50).nullable().default(null),
+  workModes: z.array(workModeSchema).default([]),
+  workScheduleFlags: z.array(workScheduleFlagSchema).default([]),
+  exclusionFlags: z.array(exclusionFlagSchema).default([]),
   salaryMin: z.number().int().nullable(),
   salaryMax: z.number().int().nullable(),
   salaryText: z.string().nullable(),
@@ -66,6 +75,8 @@ export interface RawPosting {
   readonly regionText: string | null;
   readonly employmentTypeText: string | null;
   readonly experienceText: string | null;
+  readonly workModeText?: string | null;
+  readonly workScheduleText?: string | null;
   readonly salaryText: string | null;
   readonly jobCategoryText: string | null;
   readonly employeeCount: number | null;
@@ -96,7 +107,12 @@ export interface NormalizedPosting {
   readonly regionDetail: string | null;
   readonly employmentType: z.infer<typeof employmentTypeSchema> | null;
   readonly experienceLevels: readonly z.infer<typeof experienceLevelSchema>[];
+  readonly experienceRequirementKind: z.infer<typeof experienceRequirementKindSchema>;
   readonly minExperienceYears: number | null;
+  readonly maxExperienceYears: number | null;
+  readonly workModes: readonly z.infer<typeof workModeSchema>[];
+  readonly workScheduleFlags: readonly z.infer<typeof workScheduleFlagSchema>[];
+  readonly exclusionFlags: readonly z.infer<typeof exclusionFlagSchema>[];
   readonly salaryMin: number | null;
   readonly salaryMax: number | null;
   readonly salaryText: string | null;

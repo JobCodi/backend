@@ -13,6 +13,10 @@ const goalInput: GoalInput = {
   regions: ["SEOUL"],
   employmentTypes: ["FULL_TIME"],
   targetStartAt: null,
+  workModes: [],
+  workScheduleFlags: [],
+  exclusionFlags: [],
+  includeStretchJobs: false,
 };
 
 const noopJobQueryPort: JobQueryPort = {

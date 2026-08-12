@@ -1,7 +1,12 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@mikro-orm/nestjs";
 import type { EntityRepository, FilterQuery } from "@mikro-orm/core";
-import type { CriteriaQuery, JobPosting as JobPostingDto, NormalizedPosting, PageRequest } from "@jobcodi/contracts";
+import type {
+  CriteriaQuery,
+  JobPosting as JobPostingDto,
+  NormalizedPosting,
+  PageRequest,
+} from "@jobcodi/contracts";
 import { JobPosting } from "./entities/job-posting.entity";
 import { JobNotFoundException } from "../../common/exceptions/domain.exception";
 import { decodeOffsetCursor, encodeOffsetCursor } from "../../common/utils/cursor.util";
@@ -13,6 +18,94 @@ export interface JobSearchResult {
 }
 
 const OPEN_STATUSES = ["open", "likely_closed"] as const;
+
+type EmploymentType = Exclude<JobPostingDto["employmentType"], null>;
+type ExperienceLevel = JobPostingDto["experienceLevels"][number];
+type ExperienceRequirementKind = JobPostingDto["experienceRequirementKind"];
+type WorkMode = JobPostingDto["workModes"][number];
+type WorkScheduleFlag = JobPostingDto["workScheduleFlags"][number];
+type ExclusionFlag = JobPostingDto["exclusionFlags"][number];
+
+const EMPLOYMENT_TYPES = new Set<EmploymentType>([
+  "FULL_TIME",
+  "CONTRACT",
+  "CONVERSION_INTERN",
+  "EXPERIENCE_INTERN",
+  "PROJECT",
+]);
+const EXPERIENCE_LEVELS = new Set<ExperienceLevel>([
+  "ENTRY",
+  "YEAR_1",
+  "YEAR_2",
+  "YEAR_3",
+  "YEAR_4_TO_5",
+  "YEAR_6_TO_8",
+  "YEAR_9_PLUS",
+  "ANY",
+]);
+const EXPERIENCE_REQUIREMENT_KINDS = new Set<ExperienceRequirementKind>([
+  "ENTRY",
+  "ANY",
+  "RANGE",
+  "MINIMUM",
+  "MAXIMUM",
+  "UNSPECIFIED",
+]);
+const WORK_MODES = new Set<WorkMode>(["ONSITE", "HYBRID", "REMOTE"]);
+const WORK_SCHEDULE_FLAGS = new Set<WorkScheduleFlag>(["DAYTIME", "FLEXIBLE", "SHIFT_NIGHT"]);
+const EXCLUSION_FLAGS = new Set<ExclusionFlag>(["DISPATCH", "OUTSOURCED_ONSITE", "SHIFT_NIGHT", "RELOCATION"]);
+
+function normalizeEnumValue<T extends string>(
+  value: unknown,
+  values: ReadonlySet<T>,
+  fieldName: string,
+  legacyValueMap: Readonly<Record<string, T>> = {},
+): T {
+  if (typeof value !== "string") {
+    throw new TypeError(`${fieldName} must be a string.`);
+  }
+  const normalized = legacyValueMap[value] ?? value;
+  if (!values.has(normalized as T)) {
+    throw new TypeError(`${fieldName} has an unsupported value.`);
+  }
+  return normalized as T;
+}
+
+function normalizeEnumArray<T extends string>(
+  value: unknown,
+  values: ReadonlySet<T>,
+  fieldName: string,
+  legacyValueMap: Readonly<Record<string, T>> = {},
+): T[] {
+  if (!Array.isArray(value)) {
+    throw new TypeError(`${fieldName} must be an array.`);
+  }
+  return value.map((item) => normalizeEnumValue(item, values, fieldName, legacyValueMap));
+}
+
+function normalizeEmploymentType(value: unknown): EmploymentType | null {
+  if (value === null) {
+    return null;
+  }
+  return normalizeEnumValue<EmploymentType>(value, EMPLOYMENT_TYPES, "employmentType", {
+    INTERN: "EXPERIENCE_INTERN",
+    TEMP: "CONTRACT",
+  });
+}
+
+function normalizeExperienceLevels(value: unknown): ExperienceLevel[] {
+  return normalizeEnumArray(value, EXPERIENCE_LEVELS, "experienceLevels", {
+    INTERN: "ENTRY",
+    JUNIOR: "YEAR_1",
+  });
+}
+
+function normalizeExperienceRequirementKind(value: unknown): ExperienceRequirementKind {
+  if (value === null) {
+    return "UNSPECIFIED";
+  }
+  return normalizeEnumValue(value, EXPERIENCE_REQUIREMENT_KINDS, "experienceRequirementKind");
+}
 
 @Injectable()
 export class JobsService {
@@ -29,9 +122,14 @@ export class JobsService {
       roles: entity.roles as JobPostingDto["roles"],
       regionCode: (entity.regionCode as JobPostingDto["regionCode"]) ?? null,
       regionDetail: entity.regionDetail,
-      employmentType: (entity.employmentType as JobPostingDto["employmentType"]) ?? null,
-      experienceLevels: entity.experienceLevels as JobPostingDto["experienceLevels"],
+      employmentType: normalizeEmploymentType(entity.employmentType),
+      experienceLevels: normalizeExperienceLevels(entity.experienceLevels),
+      experienceRequirementKind: normalizeExperienceRequirementKind(entity.experienceRequirementKind),
       minExperienceYears: entity.minExperienceYears,
+      maxExperienceYears: entity.maxExperienceYears,
+      workModes: normalizeEnumArray(entity.workModes, WORK_MODES, "workModes"),
+      workScheduleFlags: normalizeEnumArray(entity.workScheduleFlags, WORK_SCHEDULE_FLAGS, "workScheduleFlags"),
+      exclusionFlags: normalizeEnumArray(entity.exclusionFlags, EXCLUSION_FLAGS, "exclusionFlags"),
       salaryMin: entity.salaryMin,
       salaryMax: entity.salaryMax,
       salaryText: entity.salaryText,
@@ -135,7 +233,12 @@ export class JobsService {
       entity.regionDetail = posting.regionDetail;
       entity.employmentType = posting.employmentType;
       entity.experienceLevels = [...posting.experienceLevels];
+      entity.experienceRequirementKind = posting.experienceRequirementKind;
       entity.minExperienceYears = posting.minExperienceYears;
+      entity.maxExperienceYears = posting.maxExperienceYears;
+      entity.workModes = [...posting.workModes];
+      entity.workScheduleFlags = [...posting.workScheduleFlags];
+      entity.exclusionFlags = [...posting.exclusionFlags];
       entity.salaryMin = posting.salaryMin;
       entity.salaryMax = posting.salaryMax;
       entity.salaryText = posting.salaryText;

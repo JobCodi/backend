@@ -3,6 +3,7 @@ import {
   criteriaWeightsSchema,
   goalInputSchema,
   jobFeedItemSchema,
+  jobPostingSchema,
   searchCriteriaSchema,
   sourceSummaryEntrySchema,
 } from "./index.js";
@@ -29,7 +30,12 @@ const validPosting = {
   regionDetail: "강남구",
   employmentType: "FULL_TIME",
   experienceLevels: ["ENTRY"],
+  experienceRequirementKind: "ENTRY",
   minExperienceYears: null,
+  maxExperienceYears: null,
+  workModes: [],
+  workScheduleFlags: [],
+  exclusionFlags: [],
   salaryMin: null,
   salaryMax: null,
   salaryText: null,
@@ -44,6 +50,51 @@ const validPosting = {
 };
 
 describe("job aggregator contracts", () => {
+  it("parses a legacy posting and supplies refined-condition defaults", () => {
+    const legacyPosting: Record<string, unknown> = { ...validPosting };
+    delete legacyPosting.experienceRequirementKind;
+    delete legacyPosting.maxExperienceYears;
+    delete legacyPosting.workModes;
+    delete legacyPosting.workScheduleFlags;
+    delete legacyPosting.exclusionFlags;
+    const result = jobPostingSchema.safeParse(legacyPosting);
+
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.experienceRequirementKind).toBe("UNSPECIFIED");
+      expect(result.data.maxExperienceYears).toBeNull();
+      expect(result.data.workModes).toEqual([]);
+      expect(result.data.workScheduleFlags).toEqual([]);
+      expect(result.data.exclusionFlags).toEqual([]);
+    }
+  });
+
+  it("parses legacy condition codes and supplies refined-condition defaults", () => {
+    const result = goalInputSchema.safeParse({
+      ...validGoalInput,
+      experienceLevel: "JUNIOR",
+      employmentTypes: ["INTERN", "TEMP"],
+    });
+
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.experienceLevel).toBe("YEAR_1");
+      expect(result.data.employmentTypes).toEqual(["EXPERIENCE_INTERN", "CONTRACT"]);
+      expect(result.data.workModes).toEqual([]);
+      expect(result.data.workScheduleFlags).toEqual([]);
+      expect(result.data.exclusionFlags).toEqual([]);
+      expect(result.data.includeStretchJobs).toBe(false);
+    }
+  });
+
+  it("rejects more than sixteen refined multi-select values", () => {
+    const result = goalInputSchema.safeParse({
+      ...validGoalInput,
+      workModes: Array.from({ length: 17 }, () => "ONSITE"),
+    });
+
+    expect(result.success).toBe(false);
+  });
   it("rejects roles outside the selected job family", () => {
     const result = goalInputSchema.safeParse({
       ...validGoalInput,

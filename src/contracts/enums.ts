@@ -14,27 +14,78 @@ export const COMPANY_SIZE_LABELS: Readonly<Record<CompanySize, string>> = {
   FOREIGN: "외국계",
 };
 
-/** MVP 대상은 신입~주니어다. 3년 초과 경력자는 범위 밖 (PRD §3). */
-export const EXPERIENCE_LEVELS = ["ENTRY", "INTERN", "JUNIOR"] as const;
-export const experienceLevelSchema = z.enum(EXPERIENCE_LEVELS);
+export const EXPERIENCE_LEVELS = [
+  "ENTRY",
+  "YEAR_1",
+  "YEAR_2",
+  "YEAR_3",
+  "YEAR_4_TO_5",
+  "YEAR_6_TO_8",
+  "YEAR_9_PLUS",
+  "ANY",
+] as const;
+export const LEGACY_EXPERIENCE_LEVELS = ["INTERN", "JUNIOR"] as const;
+export const experienceLevelSchema = z.preprocess(
+  (value) => (value === "INTERN" ? "ENTRY" : value === "JUNIOR" ? "YEAR_1" : value),
+  z.enum(EXPERIENCE_LEVELS),
+);
 export type ExperienceLevel = z.infer<typeof experienceLevelSchema>;
 
 export const EXPERIENCE_LEVEL_LABELS: Readonly<Record<ExperienceLevel, string>> = {
   ENTRY: "신입",
-  INTERN: "인턴",
-  JUNIOR: "경력 3년 이하",
+  YEAR_1: "1년차",
+  YEAR_2: "2년차",
+  YEAR_3: "3년차",
+  YEAR_4_TO_5: "4~5년차",
+  YEAR_6_TO_8: "6~8년차",
+  YEAR_9_PLUS: "9년차 이상",
+  ANY: "경력 무관",
 };
 
-export const EMPLOYMENT_TYPES = ["FULL_TIME", "CONTRACT", "INTERN", "TEMP"] as const;
-export const employmentTypeSchema = z.enum(EMPLOYMENT_TYPES);
+export const EMPLOYMENT_TYPES = [
+  "FULL_TIME",
+  "CONTRACT",
+  "CONVERSION_INTERN",
+  "EXPERIENCE_INTERN",
+  "PROJECT",
+] as const;
+export const LEGACY_EMPLOYMENT_TYPES = ["INTERN", "TEMP"] as const;
+export const employmentTypeSchema = z.preprocess(
+  (value) => (value === "INTERN" ? "EXPERIENCE_INTERN" : value === "TEMP" ? "CONTRACT" : value),
+  z.enum(EMPLOYMENT_TYPES),
+);
 export type EmploymentType = z.infer<typeof employmentTypeSchema>;
 
 export const EMPLOYMENT_TYPE_LABELS: Readonly<Record<EmploymentType, string>> = {
   FULL_TIME: "정규직",
   CONTRACT: "계약직",
-  INTERN: "인턴",
-  TEMP: "체험형",
+  CONVERSION_INTERN: "전환형 인턴",
+  EXPERIENCE_INTERN: "체험형 인턴",
+  PROJECT: "프로젝트형",
 };
+
+export const EXPERIENCE_REQUIREMENT_KINDS = [
+  "ENTRY",
+  "ANY",
+  "RANGE",
+  "MINIMUM",
+  "MAXIMUM",
+  "UNSPECIFIED",
+] as const;
+export const experienceRequirementKindSchema = z.enum(EXPERIENCE_REQUIREMENT_KINDS);
+export type ExperienceRequirementKind = z.infer<typeof experienceRequirementKindSchema>;
+
+export const WORK_MODES = ["ONSITE", "HYBRID", "REMOTE"] as const;
+export const workModeSchema = z.enum(WORK_MODES);
+export type WorkMode = z.infer<typeof workModeSchema>;
+
+export const WORK_SCHEDULE_FLAGS = ["DAYTIME", "FLEXIBLE", "SHIFT_NIGHT"] as const;
+export const workScheduleFlagSchema = z.enum(WORK_SCHEDULE_FLAGS);
+export type WorkScheduleFlag = z.infer<typeof workScheduleFlagSchema>;
+
+export const EXCLUSION_FLAGS = ["DISPATCH", "OUTSOURCED_ONSITE", "SHIFT_NIGHT", "RELOCATION"] as const;
+export const exclusionFlagSchema = z.enum(EXCLUSION_FLAGS);
+export type ExclusionFlag = z.infer<typeof exclusionFlagSchema>;
 
 export const TARGET_START_AT = ["IMMEDIATE", "WITHIN_3M", "WITHIN_6M", "FLEXIBLE"] as const;
 export const targetStartAtSchema = z.enum(TARGET_START_AT);

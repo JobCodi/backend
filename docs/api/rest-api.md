@@ -133,10 +133,16 @@ Next BFF가 `HttpOnly` cookie에서 읽어 서버 측으로 전달하는 backend
     "experienceLevel": "ENTRY",
     "regions": ["SEOUL", "GYEONGGI"],
     "employmentTypes": ["FULL_TIME"],
-    "targetStartAt": "WITHIN_3M"
+    "targetStartAt": "WITHIN_3M",
+    "workModes": ["HYBRID"],
+    "workScheduleFlags": ["FLEXIBLE"],
+    "exclusionFlags": ["DISPATCH"],
+    "includeStretchJobs": false
   }
 }
 ```
+
+`experienceLevel`은 `ENTRY`, `YEAR_1`, `YEAR_2`, `YEAR_3`, `YEAR_4_TO_5`, `YEAR_6_TO_8`, `YEAR_9_PLUS`, `ANY`를 쓴다. `employmentTypes`는 `FULL_TIME`, `CONTRACT`, `CONVERSION_INTERN`, `EXPERIENCE_INTERN`, `PROJECT`를 쓴다. 새 상세 조건은 생략하면 각각 빈 배열과 `false`로 해석된다. 이전 직렬화 payload의 `INTERN`/`JUNIOR`, `INTERN`/`TEMP` 값은 읽기 호환 기간에 각각 새 경력·고용 코드로 해석한다.
 
 **201**
 

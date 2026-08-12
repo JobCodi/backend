@@ -32,6 +32,8 @@ experienceLevel: 신입       →      roles: [백엔드, 플랫폼]
 | `dealbreakers` | 절대 피하고 싶은 조건 | `excludeKeywords`, `employmentTypes` 보정 | `[]` |
 | `priorities` | 무엇을 가장 중요하게 볼지 | `weights` | 균등 가중치 |
 
+폼에서 이미 받은 `workModes`, `workScheduleFlags`, `exclusionFlags`, `includeStretchJobs`는 대화가 같은 내용을 다시 묻지 않는다. 대화 패치는 이 코드형 필드를 유효 enum으로만 교체할 수 있고, 빈 배열은 제한 없음을 뜻한다. 공고 원문에 없는 근무·제외 정보는 대화나 정규화기에서 추정하지 않는다.
+
 ### 슬롯별 질문 예시
 
 **role_detail** (jobFamily = 개발)
@@ -110,8 +112,10 @@ TypeChain `@Tool()`로 선언되는 것과, TypeMCP 서버에서 in-process로 �
 | `jobFamily`, `roles` | taxonomy 코드만. `list_taxonomy`로 조회 가능 |
 | `companySizes` | 6개 열거값 |
 | `regions` | 행정구역 코드 + `REMOTE` |
-| `employmentTypes` | 4개 열거값 |
-| `experienceLevel` | 3개 열거값 |
+| `employmentTypes` | `FULL_TIME`, `CONTRACT`, `CONVERSION_INTERN`, `EXPERIENCE_INTERN`, `PROJECT` |
+| `experienceLevel` | `ENTRY`, `YEAR_1`, `YEAR_2`, `YEAR_3`, `YEAR_4_TO_5`, `YEAR_6_TO_8`, `YEAR_9_PLUS`, `ANY` |
+| `workModes`, `workScheduleFlags`, `exclusionFlags` | 각각 허용된 코드형 열거값만, 빈 배열은 제한 없음 |
+| `includeStretchJobs` | boolean, 기본 `false` |
 | `techStack` | 자유 텍스트 허용, 단 32자 이하 · 최대 15개 |
 | `keywords`, `excludeKeywords` | 자유 텍스트 허용, 단 32자 이하 · 최대 10개 |
 | `weights` | 4개 키, 합 100 |
