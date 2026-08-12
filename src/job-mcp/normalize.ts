@@ -158,7 +158,7 @@ export function parseExperienceRequirement(text: string | null): ParsedExperienc
     return UNSPECIFIED_EXPERIENCE;
   }
   const normalized = text.replace(/\s+/g, " ");
-  if (/신입(?:\s*[·/]\s*|\s+)경력(?:\s*무관)?|경력\s*무관/.test(normalized)) {
+  if (/^(?:경력\s*)?무관$|신입(?:\s*[·/]\s*|\s+)경력(?:\s*무관)?|경력\s*무관/.test(normalized)) {
     return { kind: "ANY", minExperienceYears: null, maxExperienceYears: null };
   }
   if (normalized.includes("신입")) {

@@ -37,6 +37,7 @@ describe("refined condition normalization", () => {
     ["신입·경력", { kind: "ANY", minExperienceYears: null, maxExperienceYears: null }],
     ["신입/경력", { kind: "ANY", minExperienceYears: null, maxExperienceYears: null }],
     ["신입 경력", { kind: "ANY", minExperienceYears: null, maxExperienceYears: null }],
+    ["무관", { kind: "ANY", minExperienceYears: null, maxExperienceYears: null }],
     ["경력 1~3년", { kind: "RANGE", minExperienceYears: 1, maxExperienceYears: 3 }],
     ["경력 2년 이상", { kind: "MINIMUM", minExperienceYears: 2, maxExperienceYears: null }],
     ["경력 5년 이하", { kind: "MAXIMUM", minExperienceYears: null, maxExperienceYears: 5 }],
