@@ -213,6 +213,12 @@ export function scorePosting(criteria: SearchCriteria, posting: JobPosting): Sco
       field: "employmentTypes",
       text: "희망 고용형태와 일치하지 않습니다",
     });
+  } else if (criteria.employmentTypes.length > 0 && posting.employmentType === null) {
+    reasons.push({
+      kind: "caution",
+      field: "employmentTypes",
+      text: "고용 형태가 공고에 명시되지 않았어요",
+    });
   }
 
   if (experience === "mismatch") {

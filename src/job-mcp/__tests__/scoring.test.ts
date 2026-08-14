@@ -146,6 +146,17 @@ describe("scorePosting", () => {
     expect(result).toBeNull();
   });
 
+  it("retains an unspecified employment type with a caution instead of a penalty", () => {
+    const result = scorePosting(
+      makeCriteria({ employmentTypes: ["FULL_TIME"] }),
+      makePosting({ employmentType: null }),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result?.breakdown.penalty).toBe(0);
+    expect(result?.reasons.some((reason) => reason.kind === "caution" && reason.field === "employmentTypes")).toBe(true);
+  });
+
   it("retains an explicit employment mismatch as a gap when stretch jobs are enabled", () => {
     const result = scorePosting(
       makeCriteria({ employmentTypes: ["FULL_TIME"], includeStretchJobs: true }),
