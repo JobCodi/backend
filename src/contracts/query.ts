@@ -6,7 +6,12 @@ import {
   regionCodeSchema,
 } from "./enums.js";
 import type { SearchCriteria } from "./criteria.js";
-import { jobFamilySchema, roleCodeSchema } from "./taxonomy.js";
+import {
+  JOB_FAMILY_TAXONOMY,
+  jobFamilySchema,
+  roleCodeSchema,
+  roleSearchTerms,
+} from "./taxonomy.js";
 import { feedPreferenceSchema } from "./job-preference.js";
 
 /**
@@ -30,6 +35,68 @@ export const criteriaQuerySchema = z.object({
 });
 
 export type CriteriaQuery = z.infer<typeof criteriaQuerySchema>;
+
+/**
+ * 공식 API 한 요청에 넣을 검색어의 상한이다. 역할 별칭이 URL을 과도하게
+ * 키우지 않으면서, 허용된 조건(역할 10개·키워드 10개·기술 15개)을 충분히 반영한다.
+ */
+export const MAX_SOURCE_QUERY_TERMS = 32;
+
+/**
+ * 공식 API의 단일 검색 요청에 투영할 결정적 검색어 집합을 만든다.
+ *
+ * 정상적인 크기의 질의에서는 역할 용어를 먼저 넣어 기존 검색 순서를 보존한다.
+ * 다만 명시 키워드와 기술은 역할 taxonomy 별칭보다 먼저 예산을 확보한다.
+ * 역할을 선택하지 않은 경우에만 직군 라벨을 넓은 대체 검색어로 쓴다.
+ */
+export function sourceQueryTerms(
+  query: Pick<CriteriaQuery, "jobFamily" | "roles" | "keywords" | "techStack">,
+): readonly string[] {
+  const roleTerms = query.roles.flatMap((role) => roleSearchTerms(role));
+  const familyTerm =
+    query.roles.length === 0 && query.jobFamily !== null && query.jobFamily !== undefined
+      ? (JOB_FAMILY_TAXONOMY.find((family) => family.code === query.jobFamily)?.label ?? "")
+      : "";
+  const taxonomyCandidates = [...roleTerms, familyTerm];
+  const explicitCandidates = [...query.keywords, ...query.techStack];
+  const terms: string[] = [];
+  const seen = new Set<string>();
+  const explicitTerms = explicitCandidates.reduce<string[]>((uniqueTerms, candidate) => {
+    const term = candidate.trim();
+    if (term.length > 0 && !uniqueTerms.includes(term)) {
+      uniqueTerms.push(term);
+    }
+    return uniqueTerms;
+  }, []);
+
+  for (const candidate of taxonomyCandidates) {
+    const term = candidate.trim();
+    if (term.length === 0 || seen.has(term)) {
+      continue;
+    }
+
+    const reservedExplicitTerms = explicitTerms.filter(
+      (explicitTerm) => !seen.has(explicitTerm) && explicitTerm !== term,
+    ).length;
+    if (terms.length + 1 + reservedExplicitTerms > MAX_SOURCE_QUERY_TERMS) {
+      continue;
+    }
+
+    seen.add(term);
+    terms.push(term);
+  }
+
+  for (const candidate of explicitTerms) {
+    const term = candidate.trim();
+    if (term.length === 0 || seen.has(term)) {
+      continue;
+    }
+    seen.add(term);
+    terms.push(term);
+  }
+
+  return terms;
+}
 
 export const FEED_SORTS = ["score", "recent", "deadline"] as const;
 export const feedSortSchema = z.enum(FEED_SORTS);

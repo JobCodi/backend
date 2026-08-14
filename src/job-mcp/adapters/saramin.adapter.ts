@@ -6,6 +6,7 @@ import type {
   SourceCompliance,
   SourceSearchResult,
 } from "../types.js";
+import { sourceQueryTerms } from "../../contracts/index.js";
 import { type FetchLike, fetchJson, isRecord } from "./http-utils.js";
 
 /**
@@ -131,9 +132,9 @@ export function createSaraminAdapter(options: SaraminAdapterOptions = {}): Sourc
         "access-key": key,
         count: String(Math.min(ctx.maxResults, 110)),
       });
-      const keywords = [...query.keywords, ...query.techStack];
-      if (keywords.length > 0) {
-        params.set("keywords", keywords.join(","));
+      const terms = sourceQueryTerms(query);
+      if (terms.length > 0) {
+        params.set("keywords", terms.join(","));
       }
 
       const result = await fetchJson(`${BASE_URL}?${params.toString()}`, ctx, fetchImpl);
