@@ -117,6 +117,22 @@ describe("job aggregator contracts", () => {
     expect(result.success).toBe(false);
   });
 
+  it.each([
+    { workModes: ["INVALID_MODE"], techStack: [], keywords: [] },
+    { workModes: [], techStack: Array.from({ length: 50 }, (_, index) => `skill-${index}`), keywords: [] },
+    { workModes: [], techStack: ["x".repeat(33)], keywords: [] },
+  ])("rejects invalid refined-condition input before persistence or collection", (invalidFields) => {
+    const result = searchCriteriaSchema.safeParse({
+      ...validGoalInput,
+      ...invalidFields,
+      excludeKeywords: [],
+      salaryMin: null,
+      weights: { techMatch: 30, roleMatch: 30, regionMatch: 20, freshness: 20 },
+    });
+
+    expect(result.success).toBe(false);
+  });
+
   it("rejects scoring weights that do not add up to one hundred", () => {
     const result = criteriaWeightsSchema.safeParse({
       techMatch: 30,

@@ -1,6 +1,7 @@
 import {
   ADJACENT_REGIONS,
   familyOfRole,
+  type ExperienceLevel,
   type JobPosting,
   type MatchReason,
   type ScoreBreakdown,
@@ -21,11 +22,59 @@ import {
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const FRESHNESS_DECAY_DAYS = 30;
+const EXPERIENCE_RANGES: Readonly<Record<Exclude<ExperienceLevel, "ANY">, readonly [number, number | null]>> = {
+  ENTRY: [0, 0],
+  YEAR_1: [0, 1],
+  YEAR_2: [1, 2],
+  YEAR_3: [2, 3],
+  YEAR_4_TO_5: [3, 5],
+  YEAR_6_TO_8: [5, 8],
+  YEAR_9_PLUS: [8, null],
+};
 
 export interface ScoreResult {
   readonly score: number;
   readonly breakdown: ScoreBreakdown;
   readonly reasons: readonly MatchReason[];
+}
+
+type RequirementMatch = "match" | "mismatch" | "unspecified";
+
+function experienceMatch(criteria: SearchCriteria, posting: JobPosting): RequirementMatch {
+  if (criteria.experienceLevel === "ANY") {
+    return "match";
+  }
+  if (posting.experienceRequirementKind === "ANY") {
+    return "match";
+  }
+  if (posting.experienceRequirementKind === "UNSPECIFIED") {
+    return "unspecified";
+  }
+
+  const [candidateMin, candidateMax] = EXPERIENCE_RANGES[criteria.experienceLevel];
+  const postingMin = posting.experienceRequirementKind === "ENTRY" ? 0 : posting.minExperienceYears;
+  const postingMax = posting.experienceRequirementKind === "ENTRY" ? 0 : posting.maxExperienceYears;
+  if (postingMin === null && postingMax === null) {
+    return "unspecified";
+  }
+  if ((postingMin !== null && candidateMax !== null && candidateMax < postingMin) ||
+    (postingMax !== null && candidateMin > postingMax)) {
+    return "mismatch";
+  }
+  return "match";
+}
+
+function workModeReason(criteria: SearchCriteria, posting: JobPosting): MatchReason | null {
+  if (criteria.workModes.length === 0) {
+    return null;
+  }
+  if (posting.workModes.length === 0) {
+    return { kind: "caution", field: "workModes", text: "근무 방식이 공고에 명시되지 않았어요" };
+  }
+  if (posting.workModes.some((mode) => criteria.workModes.includes(mode))) {
+    return { kind: "match", field: "workModes", text: "희망 근무 방식이 명시되어 있어요" };
+  }
+  return { kind: "gap", field: "workModes", text: "희망 근무 방식과 달라요" };
 }
 
 function techMatchScore(
@@ -106,6 +155,19 @@ function freshnessScore(posting: JobPosting): { readonly score: number; readonly
 export function scorePosting(criteria: SearchCriteria, posting: JobPosting): ScoreResult | null {
   const reasons: MatchReason[] = [];
 
+  if (criteria.exclusionFlags.some((flag) => posting.exclusionFlags.includes(flag))) {
+    return null;
+  }
+
+  const experience = experienceMatch(criteria, posting);
+  const employmentMismatch =
+    criteria.employmentTypes.length > 0 &&
+    posting.employmentType !== null &&
+    !criteria.employmentTypes.includes(posting.employmentType);
+  if (!criteria.includeStretchJobs && (experience === "mismatch" || employmentMismatch)) {
+    return null;
+  }
+
   const tech = techMatchScore(criteria, posting);
   const role = roleMatchScore(criteria, posting);
   const region = regionMatchScore(criteria, posting);
@@ -144,11 +206,7 @@ export function scorePosting(criteria: SearchCriteria, posting: JobPosting): Sco
     });
   }
 
-  if (
-    criteria.employmentTypes.length > 0 &&
-    posting.employmentType !== null &&
-    !criteria.employmentTypes.includes(posting.employmentType)
-  ) {
+  if (employmentMismatch) {
     penalty += 30;
     reasons.push({
       kind: "gap",
@@ -157,17 +215,15 @@ export function scorePosting(criteria: SearchCriteria, posting: JobPosting): Sco
     });
   }
 
-  if (
-    criteria.experienceLevel !== "ANY" &&
-    posting.experienceLevels.length > 0 &&
-    !posting.experienceLevels.includes(criteria.experienceLevel)
-  ) {
+  if (experience === "mismatch") {
     penalty += 40;
     reasons.push({
       kind: "gap",
       field: "experienceLevel",
-      text: "희망 경력 조건과 일치하지 않습니다",
+      text: "요구 경력이 희망 범위와 달라요",
     });
+  } else if (criteria.experienceLevel !== "ANY" && experience === "unspecified") {
+    reasons.push({ kind: "caution", field: "experienceLevel", text: "경력 요건이 공고에 명시되지 않았어요" });
   }
 
   if (
@@ -227,8 +283,13 @@ export function scorePosting(criteria: SearchCriteria, posting: JobPosting): Sco
     reasons.push({ kind: "caution", field: "regions", text: "희망 지역과 인접한 광역권입니다" });
   }
 
-  if (criteria.experienceLevel !== "ANY" && posting.experienceLevels.includes(criteria.experienceLevel)) {
-    reasons.push({ kind: "match", field: "experienceLevel", text: "희망 경력 조건이 명시되어 있습니다" });
+  if (criteria.experienceLevel !== "ANY" && experience === "match") {
+    reasons.push({ kind: "match", field: "experienceLevel", text: "희망 경력 범위에 맞는 공고예요" });
+  }
+
+  const workMode = workModeReason(criteria, posting);
+  if (workMode !== null) {
+    reasons.push(workMode);
   }
 
   if (fresh.days !== null) {
