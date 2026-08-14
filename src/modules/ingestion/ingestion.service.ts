@@ -102,14 +102,13 @@ export class IngestionService {
 
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), SOURCE_TIMEOUT_MS);
-        let retrievalProjection: RetrievalProjection | undefined;
         try {
-          retrievalProjection = adapter.retrievalProjection?.(query);
           const result = await adapter.search(query, {
             signal: controller.signal,
             maxResults: MAX_RESULTS_PER_SOURCE,
             userAgent: this.userAgent(),
           });
+          const retrievalProjection: RetrievalProjection | undefined = adapter.retrievalProjection?.(query);
           const errors = [...result.errors];
           const normalized: NormalizedPosting[] = [];
           for (const raw of result.postings) {
@@ -155,7 +154,6 @@ export class IngestionService {
             fetched: 0,
             skipReason: null,
             attemptedAt,
-            ...(retrievalProjection === undefined ? {} : { retrievalProjection }),
           });
         } finally {
           clearTimeout(timeout);

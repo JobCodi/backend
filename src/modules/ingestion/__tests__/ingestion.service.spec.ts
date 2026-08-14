@@ -123,15 +123,12 @@ describe("IngestionService", () => {
           sourceId: "work24",
           retrievalProjection: { searchTerms: ["백엔드"], regions: ["SEOUL"] },
         }),
-        expect.objectContaining({
-          sourceId: "jobkorea",
-          retrievalProjection: { searchTerms: ["백엔드"], regions: [] },
-        }),
       ]));
       expect(outcome.sourceSummary.find((entry) => entry.sourceId === "saramin")).not.toHaveProperty("retrievalProjection");
+      expect(outcome.sourceSummary.find((entry) => entry.sourceId === "jobkorea")).not.toHaveProperty("retrievalProjection");
       expect(outcome.sourceSummary.find((entry) => entry.sourceId === "jasoseol")).not.toHaveProperty("retrievalProjection");
       expect(successfulProjection).toHaveBeenCalledTimes(1);
-      expect(failedProjection).toHaveBeenCalledTimes(1);
+      expect(failedProjection).not.toHaveBeenCalled();
       expect(skippedProjection).not.toHaveBeenCalled();
       expect(outcome.sourceSummary).not.toEqual(expect.arrayContaining([
         expect.objectContaining({ errors: expect.anything() }),
