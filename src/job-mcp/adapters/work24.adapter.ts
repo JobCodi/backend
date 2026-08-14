@@ -6,6 +6,7 @@ import type {
   SourceCompliance,
   SourceSearchResult,
 } from "../types.js";
+import { sourceQueryTerms } from "../../contracts/index.js";
 import { type FetchLike, fetchJson, isRecord } from "./http-utils.js";
 
 /**
@@ -138,8 +139,9 @@ export function createWork24Adapter(options: Work24AdapterOptions = {}): SourceA
         startPage: "1",
         display: String(Math.min(ctx.maxResults, 100)),
       });
-      if (query.keywords.length > 0) {
-        params.set("keyword", query.keywords.join(" "));
+      const terms = sourceQueryTerms(query);
+      if (terms.length > 0) {
+        params.set("keyword", terms.join(" "));
       }
       if (query.regions.length > 0) {
         params.set("region", query.regions.join(","));
