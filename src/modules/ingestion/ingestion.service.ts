@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { InjectRepository } from "@mikro-orm/nestjs";
 import type { EntityRepository } from "@mikro-orm/core";
 import { ConfigService } from "@nestjs/config";
-import type { CriteriaQuery, NormalizedPosting, SourceSummaryEntry } from "@jobcodi/contracts";
+import type { CriteriaQuery, NormalizedPosting, RetrievalProjection, SourceSummaryEntry } from "@jobcodi/contracts";
 import type { SourceAdapter, SourceStatus } from "@jobcodi/job-mcp";
 import { JOB_MCP } from "../../shared/application-modules.tokens";
 import type { JobMcpModule } from "../../shared/application-modules.types";
@@ -102,7 +102,9 @@ export class IngestionService {
 
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), SOURCE_TIMEOUT_MS);
+        let retrievalProjection: RetrievalProjection | undefined;
         try {
+          retrievalProjection = adapter.retrievalProjection?.(query);
           const result = await adapter.search(query, {
             signal: controller.signal,
             maxResults: MAX_RESULTS_PER_SOURCE,
@@ -136,6 +138,7 @@ export class IngestionService {
             fetched: normalized.length,
             skipReason: null,
             attemptedAt,
+            ...(retrievalProjection === undefined ? {} : { retrievalProjection }),
           });
         } catch (cause) {
           const message = cause instanceof Error ? cause.message : "Unknown ingestion failure.";
@@ -152,6 +155,7 @@ export class IngestionService {
             fetched: 0,
             skipReason: null,
             attemptedAt,
+            ...(retrievalProjection === undefined ? {} : { retrievalProjection }),
           });
         } finally {
           clearTimeout(timeout);

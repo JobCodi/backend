@@ -2,7 +2,7 @@ import { FeedService } from "../feed.service";
 
 const FEED_PAGE = { cursor: null, limit: 20, sort: "score" as const, minScore: 0, preference: "all" as const };
 
-function createFailedCollectionService(options: { readonly parseError?: Error } = {}) {
+function createFailedCollectionService(options: { readonly parseError?: Error; readonly residentCount?: number } = {}) {
   const feed = {
     id: "feed-1",
     status: "collecting",
@@ -42,7 +42,7 @@ function createFailedCollectionService(options: { readonly parseError?: Error } 
     {} as never,
     {} as never,
     {
-      count: jest.fn().mockResolvedValue(0),
+      count: jest.fn().mockResolvedValue(options.residentCount ?? 0),
       findAllMatching: jest.fn().mockResolvedValue([]),
       findByDedupeKeys: jest.fn().mockResolvedValue([]),
       upsertNormalized: jest.fn(),
@@ -114,6 +114,17 @@ describe("FeedService failed feed response", () => {
       generatedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
       error: { code: "COLLECTION_FAILED", message: "채용 공고를 가져오지 못했습니다." },
     });
+  });
+
+  it("cached resident summary omits retrieval projection", async () => {
+    const { service, feed } = createFailedCollectionService({ residentCount: 20 });
+
+    await (service as unknown as { runCollection(feedId: string): Promise<void> }).runCollection(feed.id);
+
+    expect(feed.sourceSummary).toEqual([
+      expect.objectContaining({ sourceId: "cache", status: "succeeded" }),
+    ]);
+    expect((feed.sourceSummary as Array<Record<string, unknown>>)[0]).not.toHaveProperty("retrievalProjection");
   });
 
   it("collection exception persists generatedAt and returns no raw provider error", async () => {

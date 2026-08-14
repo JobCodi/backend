@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSaraminAdapter } from "../adapters/saramin.adapter.js";
 import { createWork24Adapter } from "../adapters/work24.adapter.js";
+import { createMockSeedAdapter } from "../adapters/mock-seed.adapter.js";
+import { sourceQueryTerms } from "../../contracts/index.js";
 import type { FetchContext, NormalizedQuery } from "../types.js";
 
 const ctx: FetchContext = {
@@ -29,6 +31,24 @@ afterEach(() => {
 });
 
 describe("공식 API 조건 기반 수집 검색어", () => {
+  it("공개 수집 투영에는 Work24와 Saramin의 실제 검색 조건만 포함한다", () => {
+    const work24Projection = createWork24Adapter().retrievalProjection?.(backendQuery);
+    const saraminProjection = createSaraminAdapter().retrievalProjection?.(backendQuery);
+
+    expect(work24Projection).toEqual({
+      searchTerms: sourceQueryTerms(backendQuery),
+      regions: backendQuery.regions,
+    });
+    expect(saraminProjection).toEqual({
+      searchTerms: sourceQueryTerms(backendQuery),
+      regions: [],
+    });
+    expect(work24Projection).not.toHaveProperty("requestUrl");
+    expect(work24Projection).not.toHaveProperty("authKey");
+    expect(saraminProjection).not.toHaveProperty("access-key");
+    expect(createMockSeedAdapter()).not.toHaveProperty("retrievalProjection");
+  });
+
   it("Work24 요청은 역할 taxonomy와 사용자가 지정한 검색어를 keyword에 함께 넣는다", async () => {
     process.env["INGEST_WORK24_API_KEY"] = "test-work24-key";
     const fetchImpl = vi.fn().mockResolvedValue(Response.json({ wanted: { list: [] } }));

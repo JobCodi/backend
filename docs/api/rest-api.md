@@ -312,9 +312,11 @@ Next BFF가 `HttpOnly` cookie에서 읽어 서버 측으로 전달하는 backend
   "totalCount": 143,
   "sourceSummary": [
     { "sourceId": "work24", "kind": "official-api", "displayName": "고용24", "fetched": 88,
-      "status": "succeeded", "skipReason": null, "attemptedAt": "2026-07-31T05:11:40.123Z" },
+      "status": "succeeded", "skipReason": null, "attemptedAt": "2026-07-31T05:11:40.123Z",
+      "retrievalProjection": { "searchTerms": ["백엔드", "Node.js"], "regions": ["SEOUL"] } },
     { "sourceId": "saramin", "kind": "official-api", "displayName": "사람인", "fetched": 61,
-      "status": "succeeded", "skipReason": null, "attemptedAt": "2026-07-31T05:11:40.123Z" },
+      "status": "succeeded", "skipReason": null, "attemptedAt": "2026-07-31T05:11:40.123Z",
+      "retrievalProjection": { "searchTerms": ["백엔드", "Node.js"], "regions": [] } },
     { "sourceId": "greenhouse", "kind": "ats-api", "displayName": "Greenhouse", "fetched": 12,
       "status": "succeeded", "skipReason": null, "attemptedAt": "2026-07-31T05:11:40.123Z" },
     { "sourceId": "html-crawl", "kind": "html-crawl", "fetched": 0,
@@ -360,7 +362,7 @@ Next BFF가 `HttpOnly` cookie에서 읽어 서버 측으로 전달하는 backend
 }
 ```
 
-`sourceSummary[].attemptedAt`은 해당 collection이 각 소스의 실행 여부를 결정하거나 수집을 시도한 시각의 ISO 8601 UTC 문자열이다. 한 collection의 모든 소스는 같은 시각을 사용하며, `skipped` 항목에도 포함된다. 이 요약에는 내부 오류, 검색 query, 자격 증명, 원본 응답 본문을 포함하지 않는다.
+`sourceSummary[].attemptedAt`은 해당 collection이 각 소스의 실행 여부를 결정하거나 수집을 시도한 시각의 ISO 8601 UTC 문자열이다. 한 collection의 모든 소스는 같은 시각을 사용하며, `skipped` 항목에도 포함된다. `retrievalProjection`은 실제로 시도한 소스가 공개해도 되는 검색어·지역만 선택적으로 제공하는 strict 객체다. 캐시·건너뜀 소스와 지원하지 않는 소스에서는 생략된다. 이 요약에는 내부 오류, 전체 검색 query, 요청 URL·파라미터, 자격 증명, 원본 응답 본문을 포함하지 않는다.
 
 **200 — 실패**
 

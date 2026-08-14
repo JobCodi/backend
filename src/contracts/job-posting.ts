@@ -163,7 +163,14 @@ export const jobFeedItemSchema = z.object({
 
 export type JobFeedItem = z.infer<typeof jobFeedItemSchema>;
 
-export const sourceSummaryEntrySchema = z.object({
+export const retrievalProjectionSchema = z.strictObject({
+  searchTerms: z.array(z.string()).readonly(),
+  regions: z.array(z.string()).readonly(),
+});
+
+export type RetrievalProjection = z.infer<typeof retrievalProjectionSchema>;
+
+export const sourceSummaryEntrySchema = z.strictObject({
   sourceId: z.string(),
   kind: sourceKindSchema,
   displayName: z.string(),
@@ -171,6 +178,7 @@ export const sourceSummaryEntrySchema = z.object({
   fetched: z.number().int().min(0),
   skipReason: z.string().nullable(),
   attemptedAt: z.iso.datetime(),
+  retrievalProjection: retrievalProjectionSchema.optional(),
 });
 
 export type SourceSummaryEntry = z.infer<typeof sourceSummaryEntrySchema>;
