@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { InjectRepository } from "@mikro-orm/nestjs";
 import type { EntityRepository } from "@mikro-orm/core";
 import { ConfigService } from "@nestjs/config";
-import type { CriteriaQuery, NormalizedPosting, SourceSummaryEntry } from "@jobcodi/contracts";
+import type { CriteriaQuery, NormalizedPosting, RetrievalProjection, SourceSummaryEntry } from "@jobcodi/contracts";
 import type { SourceAdapter, SourceStatus } from "@jobcodi/job-mcp";
 import { JOB_MCP } from "../../shared/application-modules.tokens";
 import type { JobMcpModule } from "../../shared/application-modules.types";
@@ -108,6 +108,7 @@ export class IngestionService {
             maxResults: MAX_RESULTS_PER_SOURCE,
             userAgent: this.userAgent(),
           });
+          const retrievalProjection: RetrievalProjection | undefined = adapter.retrievalProjection?.(query);
           const errors = [...result.errors];
           const normalized: NormalizedPosting[] = [];
           for (const raw of result.postings) {
@@ -136,6 +137,7 @@ export class IngestionService {
             fetched: normalized.length,
             skipReason: null,
             attemptedAt,
+            ...(retrievalProjection === undefined ? {} : { retrievalProjection }),
           });
         } catch (cause) {
           const message = cause instanceof Error ? cause.message : "Unknown ingestion failure.";

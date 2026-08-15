@@ -3,6 +3,7 @@ import type {
   JobPosting,
   PageRequest,
   RawPosting,
+  RetrievalProjection,
   SourceKind,
   TaxonomyEntry,
   TaxonomyKind,
@@ -67,6 +68,9 @@ export interface SourceAdapter {
 
   /** Human-readable reason the adapter is disabled, or null when enabled. */
   disabledReason(): string | null;
+
+  /** Public-safe subset of the query that this adapter sends to its source. */
+  retrievalProjection?(query: NormalizedQuery): RetrievalProjection;
 
   search(query: NormalizedQuery, ctx: FetchContext): Promise<SourceSearchResult>;
 }

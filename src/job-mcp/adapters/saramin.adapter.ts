@@ -122,6 +122,13 @@ export function createSaraminAdapter(options: SaraminAdapterOptions = {}): Sourc
       return apiKey() === null ? "INGEST_SARAMIN_API_KEY is not set." : null;
     },
 
+    retrievalProjection(query: NormalizedQuery) {
+      return {
+        searchTerms: sourceQueryTerms(query),
+        regions: [],
+      };
+    },
+
     async search(query: NormalizedQuery, ctx: FetchContext): Promise<SourceSearchResult> {
       const key = apiKey();
       if (key === null) {

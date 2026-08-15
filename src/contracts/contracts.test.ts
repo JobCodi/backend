@@ -4,6 +4,7 @@ import {
   goalInputSchema,
   jobFeedItemSchema,
   jobPostingSchema,
+  retrievalProjectionSchema,
   searchCriteriaSchema,
   sourceSummaryEntrySchema,
 } from "./index.js";
@@ -195,5 +196,35 @@ describe("job aggregator contracts", () => {
       attemptedAt: "2026-08-10 01:02:03",
     }).success).toBe(false);
     expect(sourceSummaryEntrySchema.safeParse(entry).success).toBe(false);
+  });
+
+  it("allows only public-safe retrieval projection fields on a source summary", () => {
+    const entry = {
+      sourceId: "work24",
+      kind: "official-api",
+      displayName: "고용24",
+      status: "succeeded",
+      fetched: 3,
+      skipReason: null,
+      attemptedAt: "2026-08-10T01:02:03.456Z",
+      retrievalProjection: {
+        searchTerms: ["백엔드", "Node.js"],
+        regions: ["SEOUL"],
+      },
+    };
+
+    expect(sourceSummaryEntrySchema.safeParse(entry).success).toBe(true);
+    expect(retrievalProjectionSchema.safeParse({
+      ...entry.retrievalProjection,
+      requestUrl: "https://provider.example/jobs?access-key=secret",
+    }).success).toBe(false);
+    expect(sourceSummaryEntrySchema.safeParse({
+      ...entry,
+      credentials: { accessKey: "secret" },
+    }).success).toBe(false);
+    expect(sourceSummaryEntrySchema.safeParse({
+      ...entry,
+      authKey: "secret",
+    }).success).toBe(false);
   });
 });

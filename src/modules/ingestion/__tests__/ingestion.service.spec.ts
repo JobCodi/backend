@@ -1,6 +1,7 @@
 import { IngestionService } from "../ingestion.service";
+import type { SourceAdapter } from "@jobcodi/job-mcp";
 
-function adapter(id: string) {
+function adapter(id: string): SourceAdapter {
   return {
     id,
     kind: "official-api" as const,
@@ -62,18 +63,24 @@ describe("IngestionService", () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date("2026-08-10T01:02:03.456Z"));
     const successful = adapter("work24");
+    const successfulProjection = jest.fn(() => ({ searchTerms: ["백엔드"], regions: ["SEOUL"] }));
+    successful.retrievalProjection = successfulProjection;
     const partial = {
       ...adapter("saramin"),
       search: async () => ({ postings: [], errors: [{ stage: "fetch" as const, message: "provider detail" }] }),
     };
+    const failedProjection = jest.fn(() => ({ searchTerms: ["백엔드"], regions: [] }));
     const failed = {
       ...adapter("jobkorea"),
+      retrievalProjection: failedProjection,
       search: async () => { throw new Error("secret provider failure"); },
     };
+    const skippedProjection = jest.fn(() => ({ searchTerms: ["비공개"], regions: [] }));
     const skipped = {
       ...adapter("jasoseol"),
       isEnabled: () => false,
       disabledReason: () => "설정에서 비활성화되었습니다.",
+      retrievalProjection: skippedProjection,
     };
     const jobMcp = {
       createWork24Adapter: () => successful,
@@ -111,9 +118,23 @@ describe("IngestionService", () => {
         expect.objectContaining({ sourceId: "saramin", status: "partial" }),
         expect.objectContaining({ sourceId: "jobkorea", status: "failed" }),
       ]));
+      expect(outcome.sourceSummary).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          sourceId: "work24",
+          retrievalProjection: { searchTerms: ["백엔드"], regions: ["SEOUL"] },
+        }),
+      ]));
+      expect(outcome.sourceSummary.find((entry) => entry.sourceId === "saramin")).not.toHaveProperty("retrievalProjection");
+      expect(outcome.sourceSummary.find((entry) => entry.sourceId === "jobkorea")).not.toHaveProperty("retrievalProjection");
+      expect(outcome.sourceSummary.find((entry) => entry.sourceId === "jasoseol")).not.toHaveProperty("retrievalProjection");
+      expect(successfulProjection).toHaveBeenCalledTimes(1);
+      expect(failedProjection).not.toHaveBeenCalled();
+      expect(skippedProjection).not.toHaveBeenCalled();
       expect(outcome.sourceSummary).not.toEqual(expect.arrayContaining([
         expect.objectContaining({ errors: expect.anything() }),
         expect.objectContaining({ query: expect.anything() }),
+        expect.objectContaining({ requestUrl: expect.anything() }),
+        expect.objectContaining({ credentials: expect.anything() }),
       ]));
     } finally {
       jest.useRealTimers();
