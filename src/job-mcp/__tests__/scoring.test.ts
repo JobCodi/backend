@@ -91,12 +91,122 @@ describe("scorePosting", () => {
     expect((withExclusion?.score ?? 0)).toBeLessThan(withoutExclusion?.score ?? 0);
   });
 
-  it("penalizes an experience-level mismatch", () => {
-    const posting = makePosting({ experienceLevels: ["YEAR_1"] });
-    const result = scorePosting(makeCriteria(), posting);
+  it("retains an explicit experience mismatch as a gap when stretch jobs are enabled", () => {
+    const posting = makePosting({
+      experienceLevels: ["YEAR_3"],
+      experienceRequirementKind: "MINIMUM",
+      minExperienceYears: 3,
+    });
+    const result = scorePosting(makeCriteria({ experienceLevel: "YEAR_1", includeStretchJobs: true }), posting);
     expect(result).not.toBeNull();
     expect(result?.breakdown.penalty).toBe(40);
     expect(result?.reasons.some((r) => r.kind === "gap" && r.field === "experienceLevel")).toBe(true);
+  });
+
+  it("keeps an overlapping experience range with a match reason", () => {
+    const result = scorePosting(
+      makeCriteria({ experienceLevel: "YEAR_2" }),
+      makePosting({
+        experienceLevels: ["YEAR_1", "YEAR_2", "YEAR_3"],
+        experienceRequirementKind: "RANGE",
+        minExperienceYears: 1,
+        maxExperienceYears: 3,
+      }),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result?.reasons.some((r) => r.kind === "match" && r.field === "experienceLevel")).toBe(true);
+  });
+
+  it("keeps an ANY experience posting for an entry-level candidate with a match reason", () => {
+    const result = scorePosting(
+      makeCriteria({ experienceLevel: "ENTRY" }),
+      makePosting({ experienceLevels: ["ANY"], experienceRequirementKind: "ANY" }),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result?.reasons.some((r) => r.kind === "match" && r.field === "experienceLevel")).toBe(true);
+  });
+
+  it("excludes an explicit experience mismatch when stretch jobs are disabled", () => {
+    const result = scorePosting(
+      makeCriteria({ experienceLevel: "ENTRY" }),
+      makePosting({ experienceRequirementKind: "MINIMUM", minExperienceYears: 3 }),
+    );
+
+    expect(result).toBeNull();
+  });
+
+  it("excludes an explicit employment mismatch when stretch jobs are disabled", () => {
+    const result = scorePosting(
+      makeCriteria({ employmentTypes: ["FULL_TIME"] }),
+      makePosting({ employmentType: "CONTRACT" }),
+    );
+
+    expect(result).toBeNull();
+  });
+
+  it("retains an unspecified employment type with a caution instead of a penalty", () => {
+    const result = scorePosting(
+      makeCriteria({ employmentTypes: ["FULL_TIME"] }),
+      makePosting({ employmentType: null }),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result?.breakdown.penalty).toBe(0);
+    expect(result?.reasons.some((reason) => reason.kind === "caution" && reason.field === "employmentTypes")).toBe(true);
+  });
+
+  it("retains an explicit employment mismatch as a gap when stretch jobs are enabled", () => {
+    const result = scorePosting(
+      makeCriteria({ employmentTypes: ["FULL_TIME"], includeStretchJobs: true }),
+      makePosting({ employmentType: "CONTRACT" }),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result?.breakdown.penalty).toBe(30);
+    expect(result?.reasons.some((r) => r.kind === "gap" && r.field === "employmentTypes")).toBe(true);
+  });
+
+  it.each(["DISPATCH", "OUTSOURCED_ONSITE", "SHIFT_NIGHT", "RELOCATION"] as const)(
+    "always excludes a posting explicitly marked with %s",
+    (exclusionFlag) => {
+      const result = scorePosting(
+        makeCriteria({ exclusionFlags: [exclusionFlag], includeStretchJobs: true }),
+        makePosting({ exclusionFlags: [exclusionFlag] }),
+      );
+
+      expect(result).toBeNull();
+    },
+  );
+
+  it("does not exclude a posting with missing exclusion metadata", () => {
+    const result = scorePosting(
+      makeCriteria({ exclusionFlags: ["DISPATCH"] }),
+      makePosting({ exclusionFlags: [] }),
+    );
+
+    expect(result).not.toBeNull();
+  });
+
+  it("adds a match reason for a requested work mode explicitly present on the posting", () => {
+    const result = scorePosting(
+      makeCriteria({ workModes: ["HYBRID"] }),
+      makePosting({ workModes: ["HYBRID"] }),
+    );
+
+    expect(result?.reasons.some((r) => r.kind === "match" && r.field === "workModes")).toBe(true);
+  });
+
+  it("adds a caution instead of a penalty when a requested work mode is unspecified", () => {
+    const result = scorePosting(
+      makeCriteria({ workModes: ["HYBRID"], experienceLevel: "YEAR_1" }),
+      makePosting({ workModes: [] }),
+    );
+
+    expect(result).not.toBeNull();
+    expect(result?.breakdown.penalty).toBe(0);
+    expect(result?.reasons.some((r) => r.kind === "caution" && r.field === "workModes")).toBe(true);
   });
 
   it("treats ANY experience level as unconstrained", () => {
